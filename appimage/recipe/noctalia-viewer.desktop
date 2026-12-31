@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Noctalia Viewer
+GenericName=Image Viewer
+Comment=Look at pictures, turn and crop them
+Exec=noctalia-viewer %f
+Icon=noctalia-viewer
+Terminal=false
+Categories=Graphics;Viewer;2DGraphics;RasterGraphics;
+Keywords=picture;photo;image;crop;rotate;slideshow;
+MimeType=image/jpeg;image/png;image/webp;image/avif;image/heic;image/heif;image/jxl;image/gif;image/svg+xml;image/svg+xml-compressed;image/tiff;image/bmp;image/x-icon;image/vnd.microsoft.icon;image/jp2;image/x-tga;image/qoi;image/vnd.adobe.photoshop;image/x-xcf;image/x-exr;image/vnd.radiance;image/x-dds;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-pcx;image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;image/x-olympus-orf;image/x-panasonic-rw2;image/x-fuji-raf;image/x-pentax-pef;
+StartupNotify=true
+StartupWMClass=noctalia-viewer

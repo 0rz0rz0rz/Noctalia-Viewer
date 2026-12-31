@@ -1,0 +1,31 @@
+id = "0rz0rz0rz/image-viewer"
+name = "Noctalia Viewer"
+version = "0.1.0"
+plugin_api = 43
+author = "0rz0rz0rz"
+license = "MIT"
+icon = "photo"
+description = "Shows your recent pictures and the wallpaper folder in a panel, and opens them in Noctalia Viewer."
+dependencies = ["noctalia-viewer", "setsid"]
+tags = ["bar", "panel", "media", "utility"]
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[[panel]]
+id = "main"
+entry = "panel.luau"
+width = 420
+height = "content"
+max_height = 640
+placement = "attached"
+position = "auto"
+open_near_click = true
+
+[[setting]]
+key = "command"
+type = "string"
+label_key = "settings.command.label"
+description_key = "settings.command.description"
+default = "noctalia-viewer"

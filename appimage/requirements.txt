@@ -1,0 +1,6 @@
+# Bundled into the AppImage (wheels only). The verified versions and hashes are in requirements.lock.
+# Pillow writes cropped pictures and reads AVIF, which this Qt can't read. The Pillow plugins for HEIC and JPEG XL
+# stay out: their wheels are GPL. A new package needs a look at its license, an entry in licenses/THIRD-PARTY.md and
+# one in the list in build-appimage.sh.
+PySide6-Essentials==6.12.0
+pillow==13.0.0

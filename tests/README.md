@@ -1,0 +1,16 @@
+# Tests
+
+```sh
+python3 tests/run.py          # everything, in about 4 seconds
+python3 tests/test_files.py   # one part
+```
+
+| File | What it checks |
+| --- | --- |
+| `test_files.py` | Saving, metadata, trash and folder order: every orientation, every format, and that a failure at any step leaves the original alone |
+| `test_loader.py` | Formats, color profiles, animations, and broken, empty, huge and unreadable files |
+| `test_app.py` | The real window, used with keys and clicks: moving, zoom, turning, cropping, saving, deleting, undo, a folder with 5,000 pictures, theme changes |
+| `test_plugin.py` | The plugin's panel on Luau, its texts and `noctalia plugins lint` |
+| `sandbox.py` | A temporary home with generated pictures. Nothing outside it is read or written, and no window opens. |
+
+They need PySide6 and Pillow; `luau` and `noctalia` for the plugin.
