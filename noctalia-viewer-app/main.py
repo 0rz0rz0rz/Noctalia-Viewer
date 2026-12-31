@@ -55,11 +55,15 @@ def create_window(app):
 
 def run(path):
     import instance
-    app = create_app()
+    made = {}
+
+    def prepare():
+        made["app"] = create_app()  # Qt's sockets need it; a second start is done before Qt loads
     # A launcher's activation token lets the running window take the focus on Wayland.
-    server = instance.claim({"path": path, "token": os.environ.get("XDG_ACTIVATION_TOKEN", "")})
+    server = instance.claim({"path": path, "token": os.environ.get("XDG_ACTIVATION_TOKEN", "")}, meanwhile=prepare)
     if server is None:
         return 0
+    app = made["app"]
     window = create_window(app)
     quit_on_signals(app, window)
 

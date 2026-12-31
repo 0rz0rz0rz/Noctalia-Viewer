@@ -501,7 +501,9 @@ class AppTests(unittest.TestCase):
         self.addCleanup(server.server.close)
         heard = []
         server.activated.connect(heard.append)
-        second = subprocess.Popen([sys.executable, str(sandbox.ROOT / "noctalia-viewer-app" / "main.py"), "some/picture.jpg"], cwd=self.dir)
+        code = ("import sys; sys.path.insert(0, sys.argv.pop(1)); import main; code = main.main(); "
+                "sys.exit(code or 'PySide6' in sys.modules)")  # loading Qt would take most of the time
+        second = subprocess.Popen([sys.executable, "-c", code, str(sandbox.ROOT / "noctalia-viewer-app"), "some/picture.jpg"], cwd=self.dir)
         driver.wait(lambda: heard)
         self.assertEqual(second.wait(5), 0)
         self.assertEqual(heard[0]["path"], str(self.dir / "some/picture.jpg"))
