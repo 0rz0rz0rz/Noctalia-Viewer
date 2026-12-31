@@ -49,6 +49,10 @@ def sheet(roles, style, icons):
     QPushButton:focus {{ border-color: {r['primary']}; }}
     QPushButton:hover:enabled {{ background: {r['hover']}; color: {r['on_hover']}; border-color: transparent; }}
     QPushButton:disabled {{ color: {translucent(r['on_surface'], 0.35)}; background: transparent; }}
+    QSlider {{ background: transparent; }}
+    QSlider::groove:horizontal {{ height: 4px; border-radius: 2px; background: {r['surface_container_highest']}; }}
+    QSlider::sub-page:horizontal {{ height: 4px; border-radius: 2px; background: {r['primary']}; }}
+    QSlider::handle:horizontal {{ width: 12px; margin: -4px 0; border-radius: 6px; background: {r['primary']}; }}
     QToolTip {{ background: {r['surface_container_highest']}; color: {r['on_surface']}; border: 1px solid {r['outline_variant']};
                 padding: 5px 8px; font-size: 12px; }}
     QMenu {{ background: {r['surface_container']}; color: {r['on_surface']}; border: 1px solid {r['outline_variant']};

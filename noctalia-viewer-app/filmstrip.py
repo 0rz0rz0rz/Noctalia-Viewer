@@ -1,8 +1,10 @@
 """The row of small previews. Only the visible ones are read and drawn, so a folder can have any number of pictures."""
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
+
+import folder
 
 HEIGHT, EDGE, GAP, MARGIN = 84, 68, 6, 8
 KEPT = 300
@@ -72,6 +74,8 @@ class Filmstrip(QWidget):
                 painter.setClipPath(shape)
                 painter.drawImage(place, image, QRectF((image.width() - side) / 2, (image.height() - side) / 2, side, side))
                 painter.restore()
+                if folder.is_video(path):
+                    self._paint_mark(painter, place)
             elif path not in self.images:
                 missing.append((abs(index - self.current), path))
             if index in (self.current, self.hover):
@@ -79,6 +83,16 @@ class Filmstrip(QWidget):
                 painter.drawRoundedRect(place.adjusted(1, 1, -1, -1), max(0, self.radius - 1), max(0, self.radius - 1))
         if missing:
             self.wanted.emit([path for _, path in sorted(missing)])
+
+    def _paint_mark(self, painter, place):
+        """A small play sign: this one is a video."""
+        middle = place.bottomLeft() + QPointF(13, -13)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 150))
+        painter.drawEllipse(middle, 9, 9)
+        painter.setBrush(QColor("#ffffff"))
+        painter.drawPolygon([middle + QPointF(x, y) for x, y in ((-2.5, -4), (4.5, 0), (-2.5, 4))])
+        painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _index(self, point):
         index = int((point.x() + self.offset) // (EDGE + GAP))

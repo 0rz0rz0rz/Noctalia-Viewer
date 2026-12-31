@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FAMILY = "Noctalia Viewer Icons"
 NAMES = """alert-triangle arrow-back-up arrow-forward-up arrows-maximize arrows-minimize check chevron-left chevron-right
 copy crop device-floppy folder folder-open info-circle layout-bottombar minus pencil photo photo-off player-pause player-play plus
-rotate-clockwise-2 rotate-2 trash wallpaper x zoom-in zoom-out dots loader-2 aspect-ratio""".split()
+rotate-clockwise-2 rotate-2 trash wallpaper x zoom-in zoom-out dots loader-2 aspect-ratio slideshow volume volume-off""".split()
 
 if __name__ == "__main__":
     font, names = sys.argv[1], json.loads(Path(sys.argv[2]).read_text())

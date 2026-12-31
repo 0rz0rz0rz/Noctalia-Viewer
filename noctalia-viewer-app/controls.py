@@ -1,7 +1,7 @@
-"""The small building blocks of the window: buttons, cards, a message, a question."""
+"""The small building blocks of the window: buttons, sliders, cards, a message, a question."""
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
 from icons import ICONS
 
@@ -30,6 +30,46 @@ class Button(QPushButton):
             self.click()
         else:
             super().keyPressEvent(event)
+
+
+class Slider(QSlider):
+    """Jumps to where it is clicked. Leaves the keyboard to the pictures."""
+
+    picked = Signal(int)  # by the user
+
+    def __init__(self, name, largest, width):
+        super().__init__(Qt.Orientation.Horizontal)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setRange(0, largest)
+        self.setFixedSize(width, 30)
+        self.setAccessibleName(name)
+        self.setToolTip(name)
+
+    def _pick(self, event):
+        handle = 12  # as in the style sheet
+        share = (event.position().x() - handle / 2) / max(1, self.width() - handle)
+        self.setValue(round(min(max(share, 0), 1) * self.maximum()))
+        self.picked.emit(self.value())
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setSliderDown(True)
+            self._pick(event)
+
+    def mouseMoveEvent(self, event):
+        if self.isSliderDown():
+            self._pick(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setSliderDown(False)
+
+    def wheelEvent(self, event):
+        steps = event.angleDelta().y() / 120
+        if steps:
+            self.setValue(self.value() + round(steps * self.maximum() / 20))
+            self.picked.emit(self.value())
+        event.accept()
 
 
 def label(text="", look="", wrap=False):
@@ -83,6 +123,7 @@ class Card(QFrame):
         widget.setProperty("look", "line")
         widget.setFixedSize(1, 18)
         self.box.addWidget(widget)
+        return widget
 
 
 class Message(QWidget):

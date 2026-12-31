@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QColorSpace, QImage, QImageIOHandler, QImageReader
 
+import folder
 import metadata
 import save
 
@@ -40,6 +41,8 @@ class Picture:
     stamp: tuple
     animated: bool = False
     alpha: bool = False
+    video: bool = False
+    length: int = 0  # of a video, in ms
 
     @property
     def size(self):
@@ -116,6 +119,16 @@ def decode_with_pillow(path):
     return image
 
 
+def decode_video(path):
+    """The first frame of a video, and its length in ms."""
+    try:
+        import video
+    except ImportError as error:
+        library = str(error).split(":")[0]  # "libpulse.so.0: cannot open shared object file: …"
+        raise (LoadError("error.library", name=library) if ".so" in library else LoadError("error.multimedia")) from error
+    return video.first_frame(path)
+
+
 def is_turned(reader):
     return bool(reader.transformation() & QImageIOHandler.Transformation.TransformationRotate90)
 
@@ -146,6 +159,11 @@ def decode(path, box=None):
     """A Picture. With `box` (pixels), only as large as needed to fill it, which saves time and a lot of memory."""
     QImageReader.setAllocationLimit(allowed_mb())
     seen, head = check_file(path)
+    if folder.is_video(path):
+        image, length = decode_video(path)
+        picture = finish(path, seen, image, None)
+        picture.video, picture.length, picture.alpha = True, length, False
+        return picture
     try:
         reader = make_reader(path)
     except LoadError:
@@ -200,6 +218,9 @@ def finish(path, seen, image, box, whole=None, complete=True, animated=False):
 def decode_thumbnail(path, edge):
     QImageReader.setAllocationLimit(allowed_mb())
     head = check_file(path)[1]
+    if folder.is_video(path):
+        return to_screen(decode_video(path)[0].scaled(QSize(edge, edge), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                                      Qt.TransformationMode.SmoothTransformation))
     try:
         reader = make_reader(path)
     except LoadError:
@@ -225,6 +246,8 @@ def decode_thumbnail(path, edge):
 def details(path):
     """What the details card shows about the file; runs in a worker."""
     info = os.stat(path)
+    if folder.is_video(path):
+        return {"bytes": info.st_size, "modified": info.st_mtime}
     with open(path, "rb") as handle:
         blob = metadata.find_exif(handle.read())
     return {"bytes": info.st_size, "modified": info.st_mtime, **(metadata.camera_details(blob) if blob else {})}

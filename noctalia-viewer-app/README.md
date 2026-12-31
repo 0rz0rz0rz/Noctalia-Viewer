@@ -3,7 +3,7 @@
 <img src="../docs/screenshots/viewer.png" alt="The viewer" width="520">
 
 ```sh
-python3 noctalia-viewer-app/main.py [picture or folder]
+python3 noctalia-viewer-app/main.py [picture, video or folder]
 python3 noctalia-viewer-app/main.py --selftest      # checks itself without a window, lists the formats and saves a picture
 ```
 
@@ -41,6 +41,7 @@ Noctalia Calc.
 | `canvas.py` | Draws the picture: zoom, pan, crop frame |
 | `controls.py`, `filmstrip.py`, `style.py` | Buttons, cards, questions, previews, and Noctalia's look |
 | `loader.py`, `animation.py` | Decode in the background |
+| `video.py` | Plays videos with Qt Multimedia |
 | `save.py`, `metadata.py`, `trash.py` | Everything that touches a picture file |
 | `folder.py`, `recent.py`, `strings.py` | Folder lists, recent pictures, texts and number formats |
 | `host/` | Colors, font and corners |
@@ -51,15 +52,20 @@ Noctalia Calc.
 - A picture may take at most 2 GB, or half of the free memory. Larger ones show a message before anything is read.
 - Pictures with a color profile are converted to sRGB. The result was checked against LittleCMS. Gwenview 26.12 shows
   such pictures more saturated here; its values fit a profile that is applied twice.
+- Qt Multimedia is loaded with the first video, so pictures open as fast as without it. On the same computer as above,
+  1080p and 4K videos (H.264) played with their full 60 frames per second.
+- Videos are decoded by the processor. To try the graphics card, start the app with
+  `QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi` (Intel, AMD) or `cuda` (NVIDIA).
+- A video can't make the app go online: FFmpeg may only read files.
 
 ## Files
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/noctalia-viewer/state.json` | Which cards are open, the slideshow speed |
+| `~/.local/share/noctalia-viewer/state.json` | Which cards are open, the slideshow speed, the volume |
 | `~/.local/share/noctalia-viewer/recent.json`, `recent/` | The last 24 opened pictures with small previews, for the plugin |
 
-Only you can read them. Switch off **⋯ → Remember recent pictures** and the list and its previews are deleted.
+Only you can read them. Switch off **⋯ → Remember recent files** and the list and its previews are deleted.
 
 ## Colors
 

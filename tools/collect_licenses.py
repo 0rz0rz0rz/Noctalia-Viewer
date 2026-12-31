@@ -21,7 +21,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "appimage", "licenses")
 CACHE = os.path.join(ROOT, "appimage", "cache", "licenses")
-QT_MODULES = ("qtbase", "qtimageformats", "qtsvg", "qtwayland")
+QT_MODULES = ("qtbase", "qtimageformats", "qtsvg", "qtwayland", "qtdeclarative", "qtmultimedia")
 QT = "https://download.qt.io/official_releases"
 ICU_VERSION = "73"  # the number of libicuuc.so in PySide6
 # Parts of Qt's sources that are not in a Linux build, or belong to Qt modules the AppImage leaves out.
@@ -90,7 +90,8 @@ def attributions(archive):
                          for file in ([listed] if isinstance(listed, str) else listed)]
                 ids = re.findall(r"[A-Za-z][\w.+-]+", re.sub(r"\b(AND|OR|WITH)\b", " ", item.get("LicenseId", "")))
                 if not paths:
-                    paths = [f"{top}/LICENSES/{one}.txt" for one in ids]
+                    paths = [next((path for path in (f"{posixpath.dirname(name)}/LICENSE.{one}.txt", f"{top}/LICENSES/{one}.txt")
+                                   if path in files), one) for one in ids]
                 texts = [read(path) for path in paths]
                 if None in texts or not texts:
                     if "Public-Domain" not in item.get("LicenseId", "") and "blessing" not in ids:

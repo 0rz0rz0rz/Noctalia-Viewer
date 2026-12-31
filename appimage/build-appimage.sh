@@ -53,7 +53,7 @@ appdir="$(find "$work" -maxdepth 1 -mindepth 1 -type d -name '*-'"$arch" | head 
 [ -n "$appdir" ] || { echo "AppDir was not produced" >&2; exit 1; }
 chmod -R a+rX "$appdir"
 
-# The app uses five Qt modules and a few plugins. Everything that none of them needs goes.
+# The app uses six Qt modules and a few plugins. Everything that none of them needs goes.
 pyside="$(find "$appdir" -type d -name PySide6 -path '*site-packages*' | head -n 1)"
 [ -n "$pyside" ] || { echo "PySide6 not found in AppDir" >&2; exit 1; }
 command -v readelf >/dev/null || { echo "readelf (binutils) is required" >&2; exit 1; }
@@ -80,12 +80,19 @@ find "$appdir/usr/bin" "$stdlib/../../bin" -mindepth 1 ! -name 'python*' -delete
 # checked; a new one stops the build until it is, too.
 for info in "$stdlib"/site-packages/*.dist-info; do
     case "$(basename "$info")" in
-        pillow-*|pyside6_essentials-*|shiboken6-*) ;;
+        pillow-*|pyside6_essentials-*|pyside6_addons-*|shiboken6-*) ;;
         *) echo "Check the license first: $(basename "$info")" >&2; exit 1 ;;
     esac
 done
 gpl="$(find "$appdir" | grep -iE '(readline|gdbm|heif|x265|pillow_jxl)[^/]*\.so' || true)"
 [ -z "$gpl" ] || { echo "GPL library in the AppImage: $gpl" >&2; exit 1; }
+
+# FFmpeg is LGPL only when it was built without its GPL parts. It says so itself.
+for library in "$pyside"/Qt/lib/lib{av,sw}*.so*; do
+    if ! grep -aqE 'lib[a-z]+ license: LGPL version 2.1 or later' "$library" || grep -aqE -e '--enable-(gpl|nonfree|version3)' "$library"; then
+        echo "Not an LGPL build of FFmpeg: $library" >&2; exit 1
+    fi
+done
 
 licenses="$appdir/usr/share/licenses/noctalia-viewer"
 mkdir -p "$licenses"
@@ -99,6 +106,7 @@ grep -qF "inside Qt $qt and PySide6 $qt" "$licenses/qt-third-party.txt" && compg
     || { echo "Run tools/collect_licenses.py for Qt $qt, and check ICU_VERSION there" >&2; exit 1; }
 for version_of in "Qt | $qt" "PySide6 and Shiboken6 | $qt" \
     "Pillow and the libraries in it | $(sed -n 's/^pillow==//p' "$here/requirements.txt")" \
+    "FFmpeg, as built by Qt | $(grep -aoE 'FFmpeg version [0-9.]+' "$pyside"/Qt/lib/libavutil.so.* | head -n 1 | sed 's/.* //')" \
     "Python | $(basename "$work"/base/python*.AppImage | sed 's/^python\([0-9.]*\)-.*/\1/')" \
     "AppImage runtime | $(sed -n "s#^RUNTIME_URL_$arch=.*/download/\([^/]*\)/.*#\1#p" "$here/pins.sh")"; do
     grep -qF "| $version_of |" "$licenses/THIRD-PARTY.md" \

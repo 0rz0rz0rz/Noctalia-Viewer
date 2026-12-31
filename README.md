@@ -1,6 +1,6 @@
 # Noctalia Viewer
 
-A picture viewer that looks like a part of the [Noctalia](https://noctalia.dev) shell. A double click shows the picture at
+A picture and video viewer that looks like a part of the [Noctalia](https://noctalia.dev) shell. A double click shows the picture at
 once, the arrow keys move through the folder, and the controls hide when you don't need them.
 
 A small **Noctalia plugin** shows your recent pictures in the bar. The viewer itself runs as an **AppImage** on any Linux
@@ -12,12 +12,14 @@ desktop or from **source**.
 
 <table>
   <tr>
-    <td valign="top"><img src="docs/screenshots/viewer.png" alt="Only the picture and the toolbar" width="270"></td>
-    <td valign="top"><img src="docs/screenshots/crop.png" alt="Cropping" width="270"></td>
-    <td valign="top"><img src="docs/screenshots/light.png" alt="The same window with a light palette" width="270"></td>
+    <td valign="top"><img src="docs/screenshots/viewer.png" alt="Only the picture and the toolbar" width="200"></td>
+    <td valign="top"><img src="docs/screenshots/video.png" alt="A video with its controls" width="200"></td>
+    <td valign="top"><img src="docs/screenshots/crop.png" alt="Cropping" width="200"></td>
+    <td valign="top"><img src="docs/screenshots/light.png" alt="The same window with a light palette" width="200"></td>
   </tr>
   <tr>
     <td align="center">Just the picture</td>
+    <td align="center">Video</td>
     <td align="center">Crop</td>
     <td align="center">Light palette</td>
   </tr>
@@ -25,7 +27,8 @@ desktop or from **source**.
 
 - **Fast**: the next picture is ready before you ask for it. See the [measurements](noctalia-viewer-app/README.md#speed).
 - **Zoom** with the wheel around the pointer, drag to move, fit or 100 %, fullscreen, slideshow, animated GIF and WebP.
-- **Rotate and crop**. Nothing is written until you save.
+- **Videos** play between the pictures of the same folder, with sound, and keep the screen awake.
+- **Rotate and crop** pictures. Nothing is written until you save.
 - **Careful with your photos**: see [below](#what-happens-to-your-pictures).
 - **Details**: size, date taken, camera, lens and exposure.
 - **Delete** to the trash, with undo.
@@ -106,10 +109,10 @@ To add it to the menu and to *Open with*, use the script from the [source code](
 
 ### C: Source code
 
-You need `git`, Python 3.11 or newer, PySide6 and Pillow. On Arch Linux and its relatives:
+You need `git`, Python 3.11 or newer, PySide6 and Pillow, and Qt Multimedia for videos. On Arch Linux and its relatives:
 
 ```sh
-sudo pacman -S --needed git pyside6 python-pillow qt6-imageformats kimageformats
+sudo pacman -S --needed git pyside6 python-pillow qt6-imageformats kimageformats qt6-multimedia-ffmpeg
 git clone https://github.com/0rz0rz0rz/Noctalia-Viewer.git ~/Noctalia-Viewer
 ~/Noctalia-Viewer/tools/install.sh
 ```
@@ -136,7 +139,9 @@ xdg-mime default noctalia-viewer.desktop image/jpeg
 | Wheel, `+`, `-` | Zoom |
 | `0`, `1`, `Z` or middle click | Fit, 100 %, switch between them |
 | `F`, `F11` or double click | Fullscreen |
-| `F5` | Slideshow |
+| `F5` | Slideshow; a video plays to its end |
+| `Space`, `M` | In a video: play or pause, sound on or off |
+| `Shift+Left`, `Shift+Right` | In a video: 5 seconds back, forward |
 | `R`, `Shift+R` | Rotate right, left |
 | `C` | Crop; `Enter` accepts, `Escape` cancels |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as copy |
@@ -144,7 +149,7 @@ xdg-mime default noctalia-viewer.desktop image/jpeg
 | `Delete` | Move to the trash |
 | `I`, `T` | Details, previews |
 | `Ctrl+C`, `O`, `W`, `A` | Copy, show in the file manager, set as wallpaper, annotate |
-| `Ctrl+O`, `Ctrl+Shift+O` | Open a picture, a folder |
+| `Ctrl+O`, `Ctrl+Shift+O` | Open a file, a folder |
 | `Ctrl+Q` | Close |
 
 A right click shows all of this as a menu.
@@ -158,6 +163,8 @@ A right click shows all of this as a menu.
 | crop a JPEG, or edit a lossy WebP | tells you that it costs a little quality, and puts the original into the trash |
 | edit an animation, several pages, HEIC, AVIF, JPEG XL, RAW … | leaves the file alone and offers a copy as PNG |
 
+Videos are only played, never changed. *Delete* moves them to the trash like pictures.
+
 Every new file is written next to the original, read back and compared before it takes its place. Date, camera, color
 profile and other metadata stay. If another program changed the file in the meantime, nothing is overwritten.
 
@@ -166,6 +173,7 @@ profile and other metadata stay. If another program changed the file in the mean
 | Problem | Solution |
 | --- | --- |
 | A format doesn't open | From source: install `kimageformats` and `qt6-imageformats`. The AppImage opens [fewer formats](appimage/README.md#formats). |
+| Videos don't play | From source: install `qt6-multimedia-ffmpeg`. The AppImage can't play [AV1](appimage/README.md#formats). |
 | The app does not use Noctalia's colors | See [Colors](noctalia-viewer-app/README.md#colors). |
 | *Set as wallpaper* and *Annotate* are missing | They need the `noctalia` command. |
 | The AppImage does not open | Start it in a terminal to see the reason. If it mentions `fuse`, install your distribution's `fuse3` package, or add `--appimage-extract-and-run` after the file name. |
@@ -199,5 +207,6 @@ The code is under the [MIT License](LICENSE). The theme code is based on
 [Umbriel-Settings](https://github.com/0rz0rz0rz/Umbriel-Settings) (MIT). The icons are
 [Tabler Icons](https://tabler.io/icons) (MIT).
 
-The AppImage also contains software by others under their own licenses, above all **Qt and PySide6 under the LGPL 3**.
+The AppImage also contains software by others under their own licenses, above all **Qt and PySide6 under the
+LGPL 3** and **FFmpeg under the LGPL 2.1**, which plays the videos.
 [THIRD-PARTY.md](appimage/licenses/THIRD-PARTY.md) lists every part with its license and source code.

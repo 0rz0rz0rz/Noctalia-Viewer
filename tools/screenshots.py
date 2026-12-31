@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Take the pictures of the app for the README: tools/screenshots.py [folder]   (default: docs/screenshots)
 
-Runs offscreen in a temporary home, with drawn landscapes and Noctalia's default colors: nothing personal gets into them.
+Needs ffmpeg for the video. Runs offscreen in a temporary home, with drawn landscapes and Noctalia's default colors: nothing personal gets into them.
 """
 
 import math
 import os
 import random
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -103,6 +104,17 @@ def take(home, target):
     window.canvas.crop.setRect(700, 500, 2100, 1400)
     window._crop_changed()
     shot("crop")
+    window._cancel_crop()
+    clip = album / "Summer 5.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-loop", "1", "-i", album / "Summer 5.jpg", "-vf", "crop=3600:2024,scale=1280:-2",
+                    "-t", "95", "-r", "10", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip], check=True)
+    window.open(str(clip))
+    driver.wait(lambda: window.playing_video() and window.film.playing)
+    window.film.seek(36000)
+    driver.wait(lambda: window.film.position > 36000)
+    ready()
+    window.wake()
+    shot("video")
     driver.close(window)
 
 

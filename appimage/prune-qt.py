@@ -10,10 +10,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-MODULES = ("QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtDBus")
+MODULES = ("QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtDBus", "QtMultimedia")
 PLUGINS = ("platforms/libqxcb.so", "platforms/libqwayland*.so", "platforms/libqoffscreen.so", "platformthemes/libqxdgdesktopportal.so",
            "imageformats/*.so", "iconengines/*.so", "platforminputcontexts/*.so", "xcbglintegrations/*.so",
-           "wayland-shell-integration/*.so", "wayland-decoration-client/*.so", "wayland-graphics-integration-client/*.so")
+           "multimedia/*.so", "wayland-shell-integration/*.so", "wayland-decoration-client/*.so", "wayland-graphics-integration-client/*.so")
 UNUSED = {"libqpdf.so", "libqtvirtualkeyboardplugin.so"}
 
 

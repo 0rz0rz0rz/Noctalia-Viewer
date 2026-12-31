@@ -54,12 +54,13 @@ class Canvas(QWidget):
         return self.edit.size(self.picture.size) if self.picture else (0, 0)
 
     def fit_zoom(self):
-        """Large pictures shrink to the window; small ones stay at 100 %."""
+        """Large pictures shrink to the window; small ones stay at 100 %. A video fills it."""
         width, height = self.shown_size()
         if not width or not height:
             return 1.0
         ratio, space = self.devicePixelRatioF(), 90 if self.crop is not None else 0
-        return min(1.0, max(1, self.width() - space) * ratio / width, max(1, self.height() - 2 * space) * ratio / height)
+        largest = MAX_ZOOM if self.picture.video else 1.0
+        return min(largest, max(1, self.width() - space) * ratio / width, max(1, self.height() - 2 * space) * ratio / height)
 
     def scale(self):
         """Window units per pixel of the picture; at 100 % one pixel of the picture is one of the screen."""
@@ -89,7 +90,7 @@ class Canvas(QWidget):
         zoom = min(MAX_ZOOM, max(zoom, min(lowest, 1.0)))
         at = at if at is not None else QPointF(self.width() / 2, self.height() / 2)
         fixed = self.to_picture(at)
-        self.fit = zoom <= lowest * 1.0001 and lowest < 1.0 or (lowest == 1.0 and abs(zoom - 1.0) < 1e-6)
+        self.fit = zoom <= lowest * 1.0001 if lowest < 1.0 else abs(zoom / lowest - 1) < 1e-6
         self.zoom = zoom
         middle = QPointF(self.width() / 2, self.height() / 2)
         self.center = fixed - (at - middle) / self.scale()
@@ -109,7 +110,7 @@ class Canvas(QWidget):
             self._settle()
 
     def toggle_actual(self, at=None):
-        if self.fit and self.fit_zoom() < 1.0:
+        if self.fit and self.fit_zoom() != 1.0:
             self.zoom_to(1.0, at)
         else:
             self.zoom_fit()
@@ -151,7 +152,7 @@ class Canvas(QWidget):
             self._paint_checks(painter, area)
         image, full = self._level(), self.picture.size
         source = QRectF(*self.edit.crop) if self.edit.crop else QRectF(0, 0, *full)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.zoom < 3 or self.picture.width != image.width())
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.zoom < 3 or self.picture.video or self.picture.width != image.width())
         painter.save()
         painter.translate(area.center())
         painter.rotate(90 * (self.edit.turns % 4))

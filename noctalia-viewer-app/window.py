@@ -17,23 +17,25 @@ import style
 import trash
 from animation import Animation
 from canvas import Canvas
-from controls import Button, Card, ElidedLabel, Message, Question, Toast, label
+from controls import Button, Card, ElidedLabel, Message, Question, Slider, Toast, label
 from filmstrip import HEIGHT as STRIP_HEIGHT
 from filmstrip import Filmstrip
 from paths import app_data_dir, watch_with_parents
 from save import Edit
-from strings import date, file_size, number, readable, t
+from strings import date, duration, file_size, number, readable, t
 
 MARGIN = 12
 START_SIZE = (1200, 800)
 HIDE_AFTER = 2500
 SPEEDS = (3, 5, 10, 30)
+SKIP = 5000  # ms, in a video
 RATIOS = (("crop.free", None), ("crop.original", 0), ("1:1", 1.0), ("4:3", 4 / 3), ("3:2", 3 / 2), ("16:9", 16 / 9))
 SHORTCUTS = {
     "previous": "Left", "next": "Right", "first": "Home", "last": "End", "zoom_in": "+", "zoom_out": "-", "fit": "0", "actual": "1",
     "rotate_left": "Shift+R", "rotate_right": "R", "crop": "C", "trash": "Delete", "undo": "Ctrl+Z", "redo": "Ctrl+Shift+Z",
     "save": "Ctrl+S", "save_copy": "Ctrl+Shift+S", "details": "I", "strip": "T", "slideshow": "F5", "fullscreen": "F",
     "copy": "Ctrl+C", "open": "Ctrl+O", "open_folder": "Ctrl+Shift+O", "wallpaper": "W", "annotate": "A", "show_file": "O", "quit": "Ctrl+Q",
+    "play": "Space", "mute": "M", "back": "Shift+Left", "forward": "Shift+Right",
 }
 K, M = Qt.Key, Qt.KeyboardModifier
 KEYS = {
@@ -50,8 +52,9 @@ KEYS = {
     (K.Key_C, True, False): "copy", (K.Key_O, True, False): "open", (K.Key_O, True, True): "open_folder",
     (K.Key_W, False, False): "wallpaper", (K.Key_A, False, False): "annotate", (K.Key_O, False, False): "show_file",
     (K.Key_Q, True, False): "quit", (K.Key_W, True, False): "quit",
+    (K.Key_M, False, False): "mute", (K.Key_Left, False, True): "back", (K.Key_Right, False, True): "forward",
 }
-REPEATING = {"previous", "next", "zoom_in", "zoom_out"}
+REPEATING = {"previous", "next", "zoom_in", "zoom_out", "back", "forward"}
 
 
 def hint(name):
@@ -61,7 +64,7 @@ def hint(name):
 class Settings:
     """state.json: a few switches."""
 
-    DEFAULTS = {"strip": False, "details": False, "seconds": 5, "remember": True}
+    DEFAULTS = {"strip": False, "details": False, "seconds": 5, "remember": True, "volume": 80, "muted": False}
 
     def __init__(self):
         self.path = os.path.join(app_data_dir(), "state.json")
@@ -99,6 +102,7 @@ class ViewerWindow(QWidget):
         self.failed = None          # why the current one can't be shown
         self.history, self.future = [], []  # what Ctrl+Z takes back; edits to do again
         self.film, self.sliding, self.saving, self.after_save, self.after_load = None, False, False, None, None
+        self.awake, self.shown_position = None, None  # for videos
         self.info, self.shown_rows, self.chosen_ratio = {}, None, None
         self.noctalia = shutil.which("noctalia")
         self.icon_family = style.load_icon_font()
@@ -122,6 +126,10 @@ class ViewerWindow(QWidget):
         self.slide_timer.timeout.connect(self._next_slide)
         self.toast_timer = QTimer(self, singleShot=True)
         self.toast_timer.timeout.connect(self._hide_toast)
+        self.seek_timer = QTimer(self, singleShot=True, interval=60)  # while the slider is dragged
+        self.seek_timer.timeout.connect(self._seek)
+        self.volume_timer = QTimer(self, singleShot=True, interval=500)  # not a write for every step of the slider
+        self.volume_timer.timeout.connect(self.settings.write)
         self.watcher = QFileSystemWatcher(self)
         self.watch_timer = QTimer(self, singleShot=True, interval=300)
         self.watch_timer.timeout.connect(self._folder_changed)
@@ -165,14 +173,26 @@ class ViewerWindow(QWidget):
 
         self.bar = Card(self)
         self.bar.add(self._icon("chevron-left", "previous"), self._icon("chevron-right", "next"))
-        self.bar.line()
+        self.picture_tools, self.video_tools = [self.bar.line()], [self.bar.line()]
         self.zoom_button = Button("100 %", "text", hint("toggle_zoom") + "  (Z)", lambda: self.act("toggle_zoom"))
         self.zoom_button.setFixedWidth(64)
-        self.bar.add(self._icon("zoom-out", "zoom_out"), self.zoom_button, self._icon("zoom-in", "zoom_in"))
+        zoom = [self._icon("zoom-out", "zoom_out"), self.zoom_button, self._icon("zoom-in", "zoom_in")]
+        self.bar.add(*zoom)
+        self.picture_tools += [*zoom, self.bar.line()]
+        turn = [self._icon("rotate-2", "rotate_left"), self._icon("rotate-clockwise-2", "rotate_right"), self._icon("crop", "crop")]
+        self.bar.add(*turn)
+        self.picture_tools += turn
+        self.position_slider, self.time_label = Slider(t("video.position"), 1000, 200), label(look="muted")
+        self.position_slider.picked.connect(lambda _: self.seek_timer.isActive() or self.seek_timer.start())
+        self.time_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.volume_slider = Slider(t("video.volume"), 100, 70)
+        self.volume_slider.setValue(self.settings.values["volume"])
+        self.volume_slider.picked.connect(self._set_volume)
+        play = [self._icon("player-play", "play"), self.position_slider, self.time_label, self._icon("volume", "mute"), self.volume_slider]
+        self.bar.add(*play)
+        self.video_tools += play
         self.bar.line()
-        self.bar.add(self._icon("rotate-2", "rotate_left"), self._icon("rotate-clockwise-2", "rotate_right"), self._icon("crop", "crop"))
-        self.bar.line()
-        self.bar.add(self._icon("player-play", "slideshow"), self._icon("layout-bottombar", "strip", True))
+        self.bar.add(self._icon("slideshow", "slideshow", True), self._icon("layout-bottombar", "strip", True))
         self.bar.line()
         self.bar.add(self._icon("trash", "trash"))
 
@@ -251,6 +271,8 @@ class ViewerWindow(QWidget):
         self.strip_card.setVisible(bool(strip and (self.controls_shown or not self.isFullScreen())))
         self.message.setFixedWidth(min(460, width - 2 * MARGIN))
         for card in (self.message, self.name_card, self.top_card, self.bar, self.crop_bar, self.save_bar, self.loading_card, self.toast):
+            if card is self.bar and self.is_video():
+                self._fit_video_tools(width)
             card.adjustSize()
         self.top_card.move(width - MARGIN - self.top_card.width(), MARGIN)
         room = self.top_card.x() - 2 * MARGIN - 38 - self.place_label.sizeHint().width()
@@ -286,7 +308,7 @@ class ViewerWindow(QWidget):
 
     def wake(self):
         """Show the controls; they go again when the pointer rests."""
-        if self.sliding and self.controls_shown is False and self.slide_timer.isActive() is False:
+        if self.sliding and self.controls_shown is False and self.slide_timer.isActive() is False and not self.is_video():
             return
         self.unsetCursor()
         if not self.controls_shown:
@@ -316,6 +338,11 @@ class ViewerWindow(QWidget):
         focused = QApplication.focusWidget()
         has_file, picture = bool(self.path), self.canvas.picture
         cropping, editable = self.canvas.crop is not None, bool(picture) and not self.saving and not self.failed
+        is_video = self.is_video()
+        for widget in self.picture_tools:
+            widget.setVisible(not is_video)
+        for widget in self.video_tools:
+            widget.setVisible(is_video)
         several = len(self.paths) > 1
         self.name_label.full = readable(os.path.basename(self.path))
         self.place_label.setText(t("position", index=number(self.index + 1), count=number(len(self.paths))) if several else "")
@@ -338,7 +365,8 @@ class ViewerWindow(QWidget):
         self.buttons["redo"].setEnabled(bool(self.future))
         self.buttons["strip"].setChecked(self.settings.values["strip"])
         self.buttons["details"].setChecked(self.settings.values["details"])
-        self.buttons["slideshow"].set_icon("player-pause" if self.sliding else "player-play")
+        self.buttons["slideshow"].setChecked(self.sliding)
+        self._video_changed()
         self.details_card.setVisible(self.settings.values["details"] and has_file and not cropping and not self.sliding)
         if not self.details_card.isHidden():
             self._fill_details()
@@ -444,6 +472,8 @@ class ViewerWindow(QWidget):
         if picture.animated and not self.film:
             self.film = Animation(picture.path, self)
             self.film.frame.connect(self.canvas.show_frame)
+        elif picture.video and not self.film:
+            self._play(picture)
         if not picture.complete:
             self.full_timer.start()
         for near in self._neighbors():
@@ -453,8 +483,7 @@ class ViewerWindow(QWidget):
         self.hide_timer.start()
         if self.settings.values["remember"]:
             recent.add_preview(picture)
-        if self.sliding:
-            self.slide_timer.start(self.settings.values["seconds"] * 1000)
+        self._time_slide()
         if self.after_load:
             then, self.after_load = self.after_load, None
             then()
@@ -476,6 +505,85 @@ class ViewerWindow(QWidget):
             self.film.stop()
             self.film.deleteLater()
             self.film = None
+            if self.awake:
+                self.awake.set(False)
+
+    # -- video ---------------------------------------------------------------------------------------------------------
+    def is_video(self):
+        return folder.is_video(self.path)
+
+    def playing_video(self):
+        """The player, if a video is on the screen."""
+        return self.film if self.film and not isinstance(self.film, Animation) else None
+
+    def _play(self, picture):
+        from video import StayAwake, Video
+        self.awake = self.awake or StayAwake()
+        self.film = Video(picture.path, self.settings.values["volume"], self.settings.values["muted"], self)
+        self.film.frame.connect(self.canvas.show_frame)
+        self.film.changed.connect(self._video_changed)
+        self.film.moved.connect(self._video_moved)
+        self.film.ended.connect(self._next_slide)
+
+    def _fit_video_tools(self, width):
+        """The sliders take what is left: first the volume goes, then the position gets shorter."""
+        longest = duration(self.canvas.picture.length if self.canvas.picture else 0)
+        self.time_label.ensurePolished()
+        self.time_label.setFixedWidth(self.time_label.fontMetrics().horizontalAdvance(f"{longest} / {longest}") + 8)
+        self.volume_slider.setVisible(width >= 640)
+        self.position_slider.setFixedWidth(60)
+        self.bar.box.activate()
+        room = width - 2 * MARGIN - self.bar.sizeHint().width()
+        self.position_slider.setFixedWidth(60 + min(max(room, 0), 300))
+
+    def _video_changed(self):
+        video, muted = self.playing_video(), self.settings.values["muted"]
+        for widget in self.video_tools:
+            widget.setEnabled(bool(video))
+        self.buttons["play"].set_icon("player-pause" if video and video.playing else "player-play")
+        self.buttons["mute"].set_icon("volume-off" if muted else "volume")
+        if self.awake:
+            self.awake.set(bool(video and video.playing))
+        self.shown_position = None
+        self._video_moved()
+
+    def _video_moved(self):
+        video = self.playing_video()
+        length, position = (video.length, video.position) if video else (0, 0)
+        step = position // 100
+        if self.controls_shown and step != self.shown_position:
+            self.shown_position = step
+            if not self.position_slider.isSliderDown() and not self.seek_timer.isActive():
+                self.position_slider.setValue(round(1000 * position / length) if length > 0 else 0)
+            self.time_label.setText(f"{duration(position)} / {duration(length)}")
+
+    def _seek(self):
+        video = self.playing_video()
+        if video and video.length > 0:
+            video.seek(self.position_slider.value() * video.length // 1000)
+
+    def _set_volume(self, percent):
+        self.settings.values.update(volume=percent, muted=False)
+        self.volume_timer.start()
+        self._apply_volume()
+
+    def _apply_volume(self):
+        if self.playing_video():
+            self.film.set_volume(self.settings.values["volume"], self.settings.values["muted"])
+        self._video_changed()
+
+    def do_play(self):
+        self.film.toggle()
+
+    def do_mute(self):
+        self.settings.set("muted", not self.settings.values["muted"])
+        self._apply_volume()
+
+    def do_back(self):
+        self.film.seek(self.film.position - SKIP)
+
+    def do_forward(self):
+        self.film.seek(self.film.position + SKIP)
 
     def _want_thumbnails(self, paths):
         wanted = set(paths)
@@ -560,6 +668,8 @@ class ViewerWindow(QWidget):
         for path, picture in list(self.previews.items()):
             with contextlib.suppress(OSError):
                 if save.stamp(path) != picture.stamp:
+                    if path == self.path and picture.video:
+                        continue  # don't start it again while it is still being recorded or copied
                     self.strip.forget(path)
                     if path != self.path:
                         del self.previews[path]
@@ -583,6 +693,11 @@ class ViewerWindow(QWidget):
         if self.question.isVisible():
             return
         if self.canvas.crop is not None and name not in ("fullscreen", "quit"):
+            return
+        only_pictures = {"rotate_left", "rotate_right", "crop", "save", "save_copy", "copy", "wallpaper", "annotate"}
+        if name in only_pictures and self.is_video():
+            return
+        if name in ("play", "mute", "back", "forward") and not self.playing_video():
             return
         needs_picture = {"rotate_left", "rotate_right", "crop", "save", "save_copy", "copy", "zoom_in", "zoom_out", "fit", "actual", "toggle_zoom"}
         needs_file = {"trash", "wallpaper", "annotate", "show_file"}
@@ -646,7 +761,7 @@ class ViewerWindow(QWidget):
         from PySide6.QtWidgets import QFileDialog
         if folder_only:
             return QFileDialog.getExistingDirectory(self, t("open.folder"), self.folder)
-        patterns = " ".join(f"*.{name}" for name in sorted(folder.EXTENSIONS))
+        patterns = " ".join(f"*.{name}" for name in sorted(folder.PICTURES | folder.VIDEOS))
         return QFileDialog.getOpenFileName(self, t("open.file"), self.folder, f"{t('open.filter')} ({patterns});;{t('open.all')} (*)")[0]
 
     def do_open(self):
@@ -969,7 +1084,7 @@ class ViewerWindow(QWidget):
                 if not self.isFullScreen():
                     self.showFullScreen()
                 self.canvas.zoom_fit()
-                self.slide_timer.start(self.settings.values["seconds"] * 1000)
+                self._time_slide()
                 self._refresh()
                 self.hide_timer.start(400)
             self.leave(start)
@@ -980,6 +1095,13 @@ class ViewerWindow(QWidget):
             self.slide_timer.stop()
             self.wake()
             self._refresh()
+
+    def _time_slide(self):
+        """A picture stays for some seconds, a video until its end."""
+        if self.sliding and self.playing_video():
+            self.film.play()
+        elif self.sliding:
+            self.slide_timer.start(self.settings.values["seconds"] * 1000)
 
     def _next_slide(self):
         if self.sliding and len(self.paths) > 1:
@@ -1000,6 +1122,8 @@ class ViewerWindow(QWidget):
             megapixels = width * height / 1e6
             rows.append(("size", t("details.megapixels" if megapixels >= 0.95 else "details.pixels", width=number(width),
                                    height=number(height), mp=number(megapixels, 1))))
+            if picture.video:
+                rows.append(("length", duration(picture.length)))
         if info:
             rows.append(("file", file_size(info["bytes"])))
             rows.append(("taken", date(info["taken"])) if "taken" in info else ("modified", date(info["modified"])))
@@ -1048,18 +1172,23 @@ class ViewerWindow(QWidget):
         if self.question.isVisible() or self.canvas.crop is not None:
             return
         menu = QMenu(self)
-        picture, has_file = bool(self.canvas.picture) and not self.saving, bool(self.path)
+        has_file, is_video = bool(self.path), self.is_video()
+        picture = bool(self.canvas.picture) and not self.saving and not is_video
 
         def add(name, enabled=True):
             menu.addAction(f"{t('action.' + name)}\t{SHORTCUTS.get(name, '')}", lambda: self.act(name)).setEnabled(enabled)
+        if self.playing_video():
+            for name in ("play", "back", "forward", "mute"):
+                add(name)
+            menu.addSeparator()
         add("open")
         add("open_folder")
         menu.addSeparator()
         add("copy", picture)
         add("show_file", has_file)
         if self.noctalia:
-            add("wallpaper", has_file)
-            add("annotate", has_file)
+            add("wallpaper", has_file and not is_video)
+            add("annotate", has_file and not is_video)
         menu.addSeparator()
         add("save", bool(self.canvas.edit))
         add("save_copy", picture)
@@ -1113,6 +1242,8 @@ class ViewerWindow(QWidget):
             action = "zoom_in"
         elif action is None and key in (K.Key_Minus, K.Key_Underscore):
             action = "zoom_out"
+        if key == K.Key_Space and action == "next" and self.is_video():
+            action = "play"
         if action and (not event.isAutoRepeat() or action in REPEATING):
             self.act(action)
 
@@ -1139,5 +1270,7 @@ class ViewerWindow(QWidget):
         if self.path and not self.failed:
             self._remember(self.path)
         self._stop_film()
+        if self.volume_timer.isActive():
+            self.settings.write()
         self.jobs.close()
         event.accept()

@@ -33,5 +33,12 @@ def date(when):
     return QLocale.system().toString(QDateTime(moment), QLocale.FormatType.ShortFormat)
 
 
+def duration(milliseconds):
+    """1:05, or 1:02:03 from an hour on."""
+    seconds = max(0, milliseconds) // 1000
+    hours, minutes, seconds = seconds // 3600, seconds // 60 % 60, seconds % 60
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
+
+
 def file_size(count):
     return QLocale.system().formattedDataSize(count, 1, QLocale.DataSizeFormat.DataSizeTraditionalFormat)

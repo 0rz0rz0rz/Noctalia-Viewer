@@ -59,7 +59,7 @@ The gear in the panel opens them.
 | Problem | Solution |
 | --- | --- |
 | Pictures open in another app | The plugin does not find Noctalia Viewer. Install it, or enter its command in the settings. |
-| *Recent* is empty | Switch on **⋯ → Remember recent pictures** in the app. |
+| *Recent* is empty | Switch on **⋯ → Remember recent files** in the app. |
 
 ## Notes
 

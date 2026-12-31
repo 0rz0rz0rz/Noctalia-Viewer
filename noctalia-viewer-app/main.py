@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Entry point of the picture viewer.
 
-    main.py [picture or folder]        open it; a window that is already open shows it instead
+    main.py [picture, video or folder]    open it; a window that is already open shows it instead
     main.py --selftest [picture.png]   check the app without a window, save a picture of it and exit
 """
 
@@ -20,6 +20,11 @@ def create_app():
     # The desktop portal brings the desktop's own file dialog (in Noctalia: Luciole's). KDE's theme has one itself.
     if "KDE" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
         os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+    # Qt Multimedia would try out every graphics interface first, which takes a second. The frames are drawn without the
+    # graphics card, so decoding on it gains little; to use it anyway, set DECODING to "vaapi" or "cuda".
+    for kind in ("ENCODING", "DECODING"):
+        os.environ.setdefault(f"QT_FFMPEG_{kind}_HW_DEVICE_TYPES", ",")
+    os.environ["QT_FFMPEG_PROTOCOL_WHITELIST"] = "file"  # a file must not make the app go online
     from PySide6.QtWidgets import QApplication
     from strings import t
     QApplication.setStyle("Fusion")  # the style sheet draws everything; don't load the desktop's style for it
@@ -87,7 +92,7 @@ def run(path):
 def main():
     import argparse
     parser = argparse.ArgumentParser(prog=APP_ID, description="A picture viewer that looks like the Noctalia shell.")
-    parser.add_argument("path", nargs="?", default="", help="a picture or a folder")
+    parser.add_argument("path", nargs="?", default="", help="a picture, a video or a folder")
     parser.add_argument("--selftest", nargs="?", metavar="PICTURE", const="", default=None,
                         help="check the app without a window, save a picture of it and exit")
     args = parser.parse_args()
