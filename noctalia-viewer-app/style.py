@@ -28,7 +28,8 @@ def translucent(color, alpha):
 
 def sheet(roles, style, icons):
     scale = style.get("radius_scale", 1.0)
-    card, button = round(CARD * scale), round(BUTTON * scale)
+    # Half of the height at most, or Qt draws square corners: a card with one row is 46 pixels high, a button 32.
+    card, button = min(round(CARD * scale), 23), min(round(BUTTON * scale), 16)
     r = roles
     return f"""
     QLabel {{ color: {r['on_surface']}; background: transparent; }}
@@ -50,8 +51,9 @@ def sheet(roles, style, icons):
     QPushButton:disabled {{ color: {translucent(r['on_surface'], 0.35)}; background: transparent; }}
     QToolTip {{ background: {r['surface_container_highest']}; color: {r['on_surface']}; border: 1px solid {r['outline_variant']};
                 padding: 5px 8px; font-size: 12px; }}
-    QMenu {{ background: {r['surface_container']}; color: {r['on_surface']}; border: 1px solid {r['outline_variant']}; border-radius: {card}px; padding: 6px; }}
-    QMenu::item {{ padding: 7px 26px 7px 12px; border-radius: {button}px; }}
+    QMenu {{ background: {r['surface_container']}; color: {r['on_surface']}; border: 1px solid {r['outline_variant']};
+             border-radius: {min(card, 20)}px; padding: 6px; }}
+    QMenu::item {{ padding: 7px 26px 7px 12px; border-radius: {min(button, 13)}px; }}
     QMenu::item:selected {{ background: {r['hover']}; color: {r['on_hover']}; }}
     QMenu::item:disabled {{ color: {translucent(r['on_surface'], 0.35)}; background: transparent; }}
     QMenu::separator {{ height: 1px; background: {r['outline_variant']}; margin: 5px 8px; }}
