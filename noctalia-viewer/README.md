@@ -11,7 +11,7 @@ A bar icon that opens a panel with your recent pictures and the wallpaper folder
 | --- | --- |
 | ID | `0rz0rz0rz/noctalia-viewer` |
 | Entries | Bar widget: `bar`; panel: `main` |
-| Version | `0.1.0` |
+| Version | `0.2.0` |
 | Needs Noctalia | `5.4.0` or newer (plugin API 43) |
 
 ## Requirements
