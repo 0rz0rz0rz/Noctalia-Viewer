@@ -105,11 +105,7 @@ chmod +x Noctalia-Viewer-0.2.0-x86_64.AppImage
 ./Noctalia-Viewer-0.2.0-x86_64.AppImage
 ```
 
-To add it to the menu and to *Open with*, use the script from the [source code](#c-source-code):
-
-```sh
-~/Noctalia-Viewer/tools/install.sh ~/Downloads/Noctalia-Viewer-0.2.0-x86_64.AppImage
-```
+To add it to the menu and to *Open with*, [install it](#install).
 
 **To update**, download the new file and use it instead of the old one.
 
@@ -121,13 +117,50 @@ controls. On Arch Linux and its relatives:
 ```sh
 sudo pacman -S --needed git pyside6 python-pillow qt6-imageformats kimageformats qt6-multimedia-ffmpeg python-jeepney
 git clone https://github.com/0rz0rz0rz/Noctalia-Viewer.git ~/Noctalia-Viewer
+python3 ~/Noctalia-Viewer/noctalia-viewer-app/main.py
+```
+
+To add it to the menu and to *Open with*, [install it](#install).
+
+**To update**, run `git -C ~/Noctalia-Viewer pull`.
+
+### Install
+
+`tools/install.sh` from the source code adds the app to the menu and to *Open with*, for your user only. It needs `git`,
+but no admin password. It works for both B and C.
+
+Get the source code, unless you have it already:
+
+```sh
+git clone https://github.com/0rz0rz0rz/Noctalia-Viewer.git ~/Noctalia-Viewer
+```
+
+Then run this line for the source code:
+
+```sh
 ~/Noctalia-Viewer/tools/install.sh
 ```
 
-The script adds the app to the menu and to *Open with*. Keep the folder: the app runs from there.
+Or this one for the AppImage, with the place where you keep it:
 
-**To update**, run `git -C ~/Noctalia-Viewer pull` and then `~/Noctalia-Viewer/tools/install.sh` again. **To remove it**, run
-`~/Noctalia-Viewer/tools/install.sh --remove`.
+```sh
+~/Noctalia-Viewer/tools/install.sh ~/Downloads/Noctalia-Viewer-0.2.0-x86_64.AppImage
+```
+
+Keep the folder or the AppImage where it is: the app runs from there. **After an update**, run the same line again; an
+AppImage has a new name each time.
+
+### Uninstall
+
+```sh
+~/Noctalia-Viewer/tools/install.sh --remove
+```
+
+This takes the app out of the menu again. Then delete the folder `~/Noctalia-Viewer` and the AppImage. Your options and
+the list of recent pictures stay in `~/.local/share/noctalia-viewer/`; delete that folder too if you don't want to keep
+them.
+
+The plugin is separate: [remove it in Noctalia](#a-noctalia-plugin).
 
 ### Default app
 

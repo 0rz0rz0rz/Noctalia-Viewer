@@ -17,10 +17,24 @@ recipe="$root/appimage/recipe/noctalia-viewer.desktop"
 icon="$data/icons/hicolor/256x256/apps/noctalia-viewer.png"
 
 refresh() { if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$(dirname "$entry")" || true; fi; }
+# GTK shows a broken picture for an icon that an existing cache does not list. A cache older than its folder is ignored,
+# which is enough where the tool is missing. No cache is made where there is none: it would go stale for other apps.
+refresh_icons() {
+    local theme="$data/icons/hicolor"
+    if [ -d "$theme" ]; then touch "$theme"; fi
+    if [ -f "$theme/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null; then
+        gtk-update-icon-cache -q -f -t "$theme" || true
+    fi
+}
 
+if [ -e "$command" ] && ! grep -q '^# Written by tools/install.sh' "$command"; then
+    echo "$command exists and is not from this script; nothing was changed" >&2
+    exit 1
+fi
 if [ "${1:-}" = "--remove" ]; then
     rm -f "$command" "$entry" "$icon"
     if [ -d "$(dirname "$entry")" ]; then refresh; fi
+    refresh_icons
     echo "Removed $command, $entry and $icon"
     exit 0
 fi
@@ -36,10 +50,6 @@ if [ $# -gt 0 ]; then
     [ -f "$recipe" ] || { echo "Not an AppImage of Noctalia Viewer: $target" >&2; exit 1; }
 else
     start="$(printf 'exec python3 %q "$@"' "$root/noctalia-viewer-app/main.py")"
-fi
-if [ -e "$command" ] && ! grep -q '^# Written by tools/install.sh' "$command"; then
-    echo "$command exists and is not from this script; nothing was changed" >&2
-    exit 1
 fi
 opens() {  # the app that opens this type by default, or nothing
     if command -v gio >/dev/null; then LC_ALL=C gio mime "$1" 2>/dev/null | sed -n '1s/.*: //p'
@@ -58,6 +68,7 @@ run="$command"
 sed "s|^Exec=noctalia-viewer|Exec=$run|" "$recipe" > "$entry"
 cp "$root/appimage/recipe/noctalia-viewer.png" "$icon"
 refresh
+refresh_icons
 kept="" left=""
 for type in "${types[@]}"; do
     if [ -n "${before[$type]}" ] && [ "$(opens "$type")" != "${before[$type]}" ]; then left+=" $type"; else kept+="$type;"; fi
