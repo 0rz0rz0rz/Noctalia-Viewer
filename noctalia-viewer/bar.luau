@@ -5,7 +5,7 @@ local pictures = require("./lib/pictures.luau")
 
 barWidget.setGlyph("photo")
 barWidget.setTooltip(noctalia.tr("bar.tooltip"))
-local PANEL = "0rz0rz0rz/image-viewer:main"
+local PANEL = "0rz0rz0rz/noctalia-viewer:main"
 
 function onClick()
   noctalia.togglePanel(PANEL)

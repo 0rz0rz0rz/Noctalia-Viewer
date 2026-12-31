@@ -3,8 +3,8 @@
 <img src="../docs/screenshots/viewer.png" alt="The viewer" width="520">
 
 ```sh
-python3 app/main.py [picture or folder]
-python3 app/main.py --selftest      # checks itself without a window, lists the formats and saves a picture
+python3 noctalia-viewer-app/main.py [picture or folder]
+python3 noctalia-viewer-app/main.py --selftest      # checks itself without a window, lists the formats and saves a picture
 ```
 
 Only one window opens. Starting the app again shows the new picture in it, after asking about unsaved changes.

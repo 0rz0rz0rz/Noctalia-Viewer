@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "app"), str(ROOT / "app" / "host")]
+sys.path[:0] = [str(ROOT / "noctalia-viewer-app"), str(ROOT / "noctalia-viewer-app" / "host")]
 HOME = Path(tempfile.mkdtemp(prefix="noctalia-viewer-test-"))
 atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 os.environ.update(HOME=str(HOME), XDG_DATA_HOME=str(HOME / "data"), XDG_CONFIG_HOME=str(HOME / "config"),

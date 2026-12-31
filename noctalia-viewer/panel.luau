@@ -28,7 +28,7 @@ end
 
 local function open(path)
   pictures.open(path)
-  noctalia.togglePanel("0rz0rz0rz/image-viewer:main")
+  noctalia.togglePanel("0rz0rz0rz/noctalia-viewer:main")
 end
 
 local function iconButton(key, glyph, tooltip, enabled, onClick)

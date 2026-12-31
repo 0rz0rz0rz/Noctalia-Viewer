@@ -1,7 +1,7 @@
 # Written by tools/catalog.py. Noctalia reads it when this repository is added by its link.
 
 [[plugin]]
-id = "0rz0rz0rz/image-viewer"
+id = "0rz0rz0rz/noctalia-viewer"
 name = "Noctalia Viewer"
 version = "0.1.0"
 author = "0rz0rz0rz"

@@ -3,8 +3,8 @@
 A picture viewer that looks like a part of the [Noctalia](https://noctalia.dev) shell. A double click shows the picture at
 once, the arrow keys move through the folder, and the controls hide when you don't need them.
 
-It runs from **source** or as an **AppImage** on any Linux desktop. A small **Noctalia plugin** adds your recent pictures
-to the bar.
+A small **Noctalia plugin** shows your recent pictures in the bar. The viewer itself runs as an **AppImage** on any Linux
+desktop or from **source**.
 
 <p align="center">
   <img src="docs/screenshots/details.png" alt="A picture with the details and the previews of its folder" width="820">
@@ -23,7 +23,7 @@ to the bar.
   </tr>
 </table>
 
-- **Fast**: the next picture is ready before you ask for it. See the [measurements](app/README.md#speed).
+- **Fast**: the next picture is ready before you ask for it. See the [measurements](noctalia-viewer-app/README.md#speed).
 - **Zoom** with the wheel around the pointer, drag to move, fit or 100 %, fullscreen, slideshow, animated GIF and WebP.
 - **Rotate and crop**. Nothing is written until you save.
 - **Careful with your photos**: see [below](#what-happens-to-your-pictures).
@@ -37,26 +37,76 @@ to the bar.
 
 | Choose | If you |
 | --- | --- |
-| [**A: AppImage**](#a-appimage) | want one file to download and open, on any desktop |
-| [**B: Source code**](#b-source-code) | want the fastest start and the most formats |
-| [**C: Noctalia plugin**](#c-noctalia-plugin) | want your pictures in the bar, with or without the app |
+| [**A: Noctalia plugin**](#a-noctalia-plugin) | use the Noctalia shell and want your pictures in the bar, with or without the app |
+| [**B: AppImage**](#b-appimage) | want one file to download and open, on any desktop. **Not sure? Take this one.** |
+| [**C: Source code**](#c-source-code) | want the fastest start and the most formats, or to change the code |
 
-### A: AppImage
+<a id="c-noctalia-plugin"></a>
 
-1. Open the [latest release](https://github.com/0rz0rz0rz/Noctalia-Viewer/releases/latest) and download the file that ends
-   in `.AppImage`, under **Assets**.
-2. Allow the file to run: right click it, open **Properties** and switch on **Executable**.
-3. Double click the file.
+### A: Noctalia plugin
 
-To add it to the menu and to *Open with*, use the script from the [source code](#b-source-code):
+You need Noctalia 5.4 or newer and `git`.
+
+1. Paste these lines into a terminal:
+
+   ```sh
+   noctalia msg plugins source add noctalia-viewer git https://github.com/0rz0rz0rz/Noctalia-Viewer
+   noctalia msg plugins enable 0rz0rz0rz/noctalia-viewer
+   ```
+2. Open Noctalia's settings, click your bar (for example **Bar: default**) and add the **Noctalia Viewer** widget in the
+   tab **Widget List**. A picture icon appears in the bar.
+3. Click it.
+
+The plugin is a picture browser for the bar, not a viewer. With the app (B or C), a click opens the picture in it. Without the
+app, it shows your wallpaper folder and opens pictures in your default app.
+
+To open it with a key instead, bind this command in your compositor:
 
 ```sh
-tools/install.sh ~/Downloads/Noctalia-Viewer-0.1.0-x86_64.AppImage
+noctalia msg panel-toggle 0rz0rz0rz/noctalia-viewer:main
 ```
 
-### B: Source code
+**To update**, run `noctalia msg plugins update noctalia-viewer`. Noctalia also looks for new versions by itself, unless you switched
+that off.
 
-You need Python 3.11 or newer with PySide6 and Pillow. On Arch Linux:
+**To remove it**, take the widget off your bar and run:
+
+```sh
+noctalia msg plugins disable 0rz0rz0rz/noctalia-viewer
+noctalia msg plugins source remove noctalia-viewer
+```
+
+**Installed as `image-viewer` before?** The plugin has a new ID. Take the old widget off your bar, run the two lines above with
+`image-viewer` in place of `noctalia-viewer`, and then do steps 1 and 2.
+
+More about the plugin is in its [README](noctalia-viewer/README.md).
+
+### B: AppImage
+
+1. Open the [latest release](https://github.com/0rz0rz0rz/Noctalia-Viewer/releases/latest) and download the file that ends in
+   `.AppImage`, under **Assets**.
+2. Allow the file to run: right click it, open **Properties** and switch on **Executable** (some file managers call it
+   "Allow running as a program").
+3. Double click the file.
+
+Or in a terminal, in the folder with the download:
+
+```sh
+chmod +x Noctalia-Viewer-0.1.0-x86_64.AppImage
+./Noctalia-Viewer-0.1.0-x86_64.AppImage
+```
+
+To add it to the menu and to *Open with*, use the script from the [source code](#c-source-code):
+
+```sh
+~/Noctalia-Viewer/tools/install.sh ~/Downloads/Noctalia-Viewer-0.1.0-x86_64.AppImage
+```
+
+**To update**, download the new file and use it instead of the old one.
+
+### C: Source code
+
+You need `git`, Python 3.11 or newer, PySide6 and Pillow. On Arch Linux and its relatives:
 
 ```sh
 sudo pacman -S --needed git pyside6 python-pillow qt6-imageformats kimageformats
@@ -64,26 +114,19 @@ git clone https://github.com/0rz0rz0rz/Noctalia-Viewer.git ~/Noctalia-Viewer
 ~/Noctalia-Viewer/tools/install.sh
 ```
 
-Keep the folder: the app runs from there. `tools/install.sh --remove` takes everything away again.
+The script adds the app to the menu and to *Open with*. Keep the folder: the app runs from there.
+
+**To update**, run `git -C ~/Noctalia-Viewer pull` and then `~/Noctalia-Viewer/tools/install.sh` again. **To remove it**, run
+`~/Noctalia-Viewer/tools/install.sh --remove`.
+
+### Default app
 
 Neither way changes your default apps. For types that another app opens without you having chosen it, the viewer stays out of
-*Open with*, or it would take them over; the script lists them. To make it the default for JPEG, for example:
+*Open with*, or it would take them over; `tools/install.sh` lists them. To make it the default for JPEG, for example:
 
 ```sh
 xdg-mime default noctalia-viewer.desktop image/jpeg
 ```
-
-### C: Noctalia plugin
-
-You need Noctalia 5.4 or newer. Paste these lines into a terminal, then add the **Noctalia Viewer** widget in **Settings → Bar**:
-
-```sh
-noctalia msg plugins source add image-viewer git https://github.com/0rz0rz0rz/Noctalia-Viewer
-noctalia msg plugins enable 0rz0rz0rz/image-viewer
-```
-
-The plugin is a picture browser for the bar, not a viewer. With the app, a click opens the picture in it. Without the app,
-it shows your wallpaper folder and opens pictures in your default app. More in its [README](image-viewer/README.md).
 
 ## Keys
 
@@ -123,21 +166,28 @@ profile and other metadata stay. If another program changed the file in the mean
 | Problem | Solution |
 | --- | --- |
 | A format doesn't open | From source: install `kimageformats` and `qt6-imageformats`. The AppImage opens [fewer formats](appimage/README.md#formats). |
-| The app does not use Noctalia's colors | See [Colors](app/README.md#colors). |
+| The app does not use Noctalia's colors | See [Colors](noctalia-viewer-app/README.md#colors). |
 | *Set as wallpaper* and *Annotate* are missing | They need the `noctalia` command. |
-| The AppImage does not start | Start it in a terminal and read the message. Without FUSE, run it with `--appimage-extract-and-run`. |
+| The AppImage does not open | Start it in a terminal to see the reason. If it mentions `fuse`, install your distribution's `fuse3` package, or add `--appimage-extract-and-run` after the file name. |
 
 ## Development
 
-| Folder | Content |
+| Path | Content |
 | --- | --- |
-| [`app/`](app/README.md) | The viewer |
-| [`image-viewer/`](image-viewer/README.md), `catalog.toml` | The plugin for the bar, and the list that Noctalia reads to install it |
+| [`noctalia-viewer-app/`](noctalia-viewer-app/README.md) | The viewer |
+| [`noctalia-viewer/`](noctalia-viewer/README.md) | The plugin for the bar |
+| `catalog.toml` | What Noctalia reads to install the plugin by its link |
 | [`appimage/`](appimage/README.md) | The AppImage build |
 | [`tests/`](tests/README.md) | Tests, on generated pictures only |
 | `tools/` | `install.sh`, `screenshots.py` (takes the pictures above), `icons.py` (cuts the icons out of the Tabler font), `collect_licenses.py` (license texts for the AppImage), `catalog.py` (writes `catalog.toml`) |
 
-The version is written once, in `image-viewer/plugin.toml`; the AppImage takes it from there. Run `tools/catalog.py` after
+```sh
+python3 tests/run.py                    # all tests
+noctalia plugins lint noctalia-viewer      # the manifest and the scripts
+appimage/build-appimage.sh              # dist/Noctalia-Viewer-<version>-x86_64.AppImage
+```
+
+The version is written once, in `noctalia-viewer/plugin.toml`; the AppImage takes it from there. Run `tools/catalog.py` after
 changing it.
 
 **Always check that everything is license compatible.** Before you add a package, library, icon, font or somebody else's
@@ -145,8 +195,9 @@ code, make sure that it fits the MIT license. [More on this](appimage/README.md#
 
 ## License
 
-[MIT](LICENSE). The theme code is based on [Umbriel-Settings](https://github.com/0rz0rz0rz/Umbriel-Settings) (MIT). The icons are
+The code is under the [MIT License](LICENSE). The theme code is based on
+[Umbriel-Settings](https://github.com/0rz0rz0rz/Umbriel-Settings) (MIT). The icons are
 [Tabler Icons](https://tabler.io/icons) (MIT).
 
-The app uses Qt and PySide6 (LGPL-3.0) and Pillow (MIT-CMU). The AppImage contains them, with
-[their licenses and source links](appimage/licenses/THIRD-PARTY.md).
+The AppImage also contains software by others under their own licenses, above all **Qt and PySide6 under the LGPL 3**.
+[THIRD-PARTY.md](appimage/licenses/THIRD-PARTY.md) lists every part with its license and source code.

@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "app"), str(ROOT / "app" / "host")]
+sys.path[:0] = [str(ROOT / "noctalia-viewer-app"), str(ROOT / "noctalia-viewer-app" / "host")]
 DARK = """primary=#f5e6a3 on_primary=#2c2a14 secondary=#a9aefe on_secondary=#11112d tertiary=#9bdfc4 on_tertiary=#11112d error=#fd4663
 on_error=#11112d surface=#16162c on_surface=#f3edf7 on_surface_variant=#9a9cc0 surface_container=#20213d surface_container_high=#2a2b4d
 surface_container_highest=#3a3c63 secondary_container=#444567 on_secondary_container=#b8bbf5 outline_variant=#3f4168"""

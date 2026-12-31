@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parents[1] / "image-viewer"
+PLUGIN = Path(__file__).resolve().parents[1] / "noctalia-viewer"
 NOCTALIA = r"""
 local ran, shown, toggled = {}, nil, 0
 local files, folder, config = {}, "~/Walls", "noctalia-viewer"

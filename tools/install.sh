@@ -35,7 +35,7 @@ if [ $# -gt 0 ]; then
     recipe="$unpacked/squashfs-root/usr/share/applications/noctalia-viewer.desktop"
     [ -f "$recipe" ] || { echo "Not an AppImage of Noctalia Viewer: $target" >&2; exit 1; }
 else
-    start="$(printf 'exec python3 %q "$@"' "$root/app/main.py")"
+    start="$(printf 'exec python3 %q "$@"' "$root/noctalia-viewer-app/main.py")"
 fi
 if [ -e "$command" ] && ! grep -q '^# Written by tools/install.sh' "$command"; then
     echo "$command exists and is not from this script; nothing was changed" >&2

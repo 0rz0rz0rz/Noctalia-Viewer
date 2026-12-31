@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write catalog.toml from image-viewer/plugin.toml: tools/catalog.py
+"""Write catalog.toml from noctalia-viewer/plugin.toml: tools/catalog.py
 
 Noctalia reads that file when somebody adds this repository by its link. Run it after changing plugin.toml.
 """
@@ -14,7 +14,7 @@ KEYS = ("id", "name", "version", "author", "license", "icon", "description", "pl
 
 
 def render():
-    plugin = tomllib.loads((ROOT / "image-viewer" / "plugin.toml").read_text(encoding="utf-8"))
+    plugin = tomllib.loads((ROOT / "noctalia-viewer" / "plugin.toml").read_text(encoding="utf-8"))
     # Strings, numbers and lists of strings look the same in JSON and TOML.
     rows = "".join(f"{key} = {json.dumps(plugin[key], ensure_ascii=False)}\n" for key in KEYS)
     return f"# Written by tools/catalog.py. Noctalia reads it when this repository is added by its link.\n\n[[plugin]]\n{rows}"

@@ -17,18 +17,18 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # One version for the plugin, the AppImage and the release tag.
-version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/image-viewer/plugin.toml" | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/noctalia-viewer/plugin.toml" | head -n 1)"
 [ -n "$version" ] || { echo "No version in plugin.toml" >&2; exit 1; }
 arch="$(uname -m)"
 
 "$here/fetch-pinned.sh" "$work" "$arch"
 
-# Stage a clean copy: noctalia-viewer/ inside the AppImage is app/ plus the icon.
+# Stage a clean copy: noctalia-viewer/ inside the AppImage is noctalia-viewer-app/ plus the icon.
 mkdir -p "$work/recipe" "$work/extra"
 cp "$here"/recipe/* "$work/recipe/"
 cp "$here/requirements.txt" "$work/recipe/requirements.txt"
 stage="$work/extra/noctalia-viewer"
-cp -R "$root/app" "$stage"
+cp -R "$root/noctalia-viewer-app" "$stage"
 cp "$here/recipe/noctalia-viewer.png" "$stage/"
 # "Open with" should not offer what only the system's image plugins can read.
 sed -i -E '/^MimeType=/s#image/(heic|heif|jxl|x-xcf|x-exr|vnd\.radiance|x-adobe-dng|x-(canon|nikon|sony|olympus|panasonic|fuji|pentax)-[a-z0-9]+);##g' \
@@ -91,7 +91,7 @@ licenses="$appdir/usr/share/licenses/noctalia-viewer"
 mkdir -p "$licenses"
 cp -R "$here"/licenses/. "$licenses/"
 cp "$root/LICENSE" "$licenses/LICENSE"
-cp "$root/app/fonts/LICENSE-tabler-icons.txt" "$licenses/tabler-icons.txt"
+cp "$root/noctalia-viewer-app/fonts/LICENSE-tabler-icons.txt" "$licenses/tabler-icons.txt"
 cp "$stdlib"/site-packages/pillow-*.dist-info/licenses/LICENSE "$licenses/pillow.txt"
 # The versions in the notice and the collected texts must be the ones inside.
 qt="$(sed -n 's/^PySide6-Essentials==//p' "$here/requirements.txt")"
