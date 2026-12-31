@@ -74,7 +74,7 @@ class SongCase(unittest.TestCase):
     def open(self, path):
         self.win.open(str(path))
         driver.shown(self.win, path)
-        driver.wait(lambda: not self.win.jobs.waiting)
+        driver.settled(self.win)
 
     def press(self, key, modifiers=M.NoModifier):
         QTest.keyClick(QApplication.focusWidget() or self.win, key, modifiers)

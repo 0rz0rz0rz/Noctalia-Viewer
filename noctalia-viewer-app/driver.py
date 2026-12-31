@@ -26,6 +26,12 @@ def shown(window, path):
     wait(lambda: window.path == str(path) and window.canvas.picture and window.canvas.picture.path == str(path))
 
 
+def settled(window):
+    """Wait until the worker threads are done and the window has their results, which arrive a moment later."""
+    wait(lambda: not window.jobs.waiting)
+    pause()
+
+
 def isolate(home):
     """Keep the user's settings, recent pictures and trash out of it, and the window off the desktop."""
     os.environ.update(XDG_DATA_HOME=f"{home}/data", XDG_CONFIG_HOME=f"{home}/config", XDG_STATE_HOME=f"{home}/state",
