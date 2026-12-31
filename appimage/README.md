@@ -6,7 +6,7 @@
 appimage/build-appimage.sh
 ```
 
-builds `dist/Noctalia-Viewer-<version>-<arch>.AppImage` (46 MB). It needs `python3`, `curl`, `readelf` (binutils) and, the
+builds `dist/Noctalia-Viewer-<version>-<arch>.AppImage` (48 MB). It needs `python3`, `curl`, `readelf` (binutils) and, the
 first time, a network connection. Only x86_64 has been built and tested.
 
 | File | Job |
