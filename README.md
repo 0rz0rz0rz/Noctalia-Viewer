@@ -37,15 +37,21 @@ to the bar.
 
 | Choose | If you |
 | --- | --- |
-| [**A: AppImage**](#a-appimage) | want one file, on any desktop |
+| [**A: AppImage**](#a-appimage) | want one file to download and open, on any desktop |
 | [**B: Source code**](#b-source-code) | want the fastest start and the most formats |
+| [**C: Noctalia plugin**](#c-noctalia-plugin) | want your pictures in the bar, with or without the app |
 
 ### A: AppImage
 
-Get the [source code](#b-source-code) and build it with `appimage/build-appimage.sh`; it ends up in `dist/`. Double click it, or add it to the menu and to *Open with*:
+1. Open the [latest release](https://github.com/0rz0rz0rz/Noctalia-Viewer/releases/latest) and download the file that ends
+   in `.AppImage`, under **Assets**.
+2. Allow the file to run: right click it, open **Properties** and switch on **Executable**.
+3. Double click the file.
+
+To add it to the menu and to *Open with*, use the script from the [source code](#b-source-code):
 
 ```sh
-tools/install.sh dist/Noctalia-Viewer-0.1.0-x86_64.AppImage
+tools/install.sh ~/Downloads/Noctalia-Viewer-0.1.0-x86_64.AppImage
 ```
 
 ### B: Source code
@@ -67,7 +73,17 @@ Neither way changes your default apps. For types that another app opens without 
 xdg-mime default noctalia-viewer.desktop image/jpeg
 ```
 
-The Noctalia plugin has its own [README](noctalia-plugin/image-viewer/README.md).
+### C: Noctalia plugin
+
+You need Noctalia 5.4 or newer. Paste these lines into a terminal, then add the **Noctalia Viewer** widget in **Settings → Bar**:
+
+```sh
+noctalia msg plugins source add image-viewer git https://github.com/0rz0rz0rz/Noctalia-Viewer
+noctalia msg plugins enable 0rz0rz0rz/image-viewer
+```
+
+The plugin is a picture browser for the bar, not a viewer. With the app, a click opens the picture in it. Without the app,
+it shows your wallpaper folder and opens pictures in your default app. More in its [README](image-viewer/README.md).
 
 ## Keys
 
@@ -116,12 +132,13 @@ profile and other metadata stay. If another program changed the file in the mean
 | Folder | Content |
 | --- | --- |
 | [`app/`](app/README.md) | The viewer |
-| [`noctalia-plugin/image-viewer/`](noctalia-plugin/image-viewer/README.md) | The plugin for the bar |
+| [`image-viewer/`](image-viewer/README.md), `catalog.toml` | The plugin for the bar, and the list that Noctalia reads to install it |
 | [`appimage/`](appimage/README.md) | The AppImage build |
 | [`tests/`](tests/README.md) | Tests, on generated pictures only |
-| `tools/` | `install.sh`, `screenshots.py` (takes the pictures above), `icons.py` (cuts the icons out of the Tabler font), `collect_licenses.py` (license texts for the AppImage) |
+| `tools/` | `install.sh`, `screenshots.py` (takes the pictures above), `icons.py` (cuts the icons out of the Tabler font), `collect_licenses.py` (license texts for the AppImage), `catalog.py` (writes `catalog.toml`) |
 
-The version is written once, in `plugin.toml`; the AppImage takes it from there.
+The version is written once, in `image-viewer/plugin.toml`; the AppImage takes it from there. Run `tools/catalog.py` after
+changing it.
 
 **Always check that everything is license compatible.** Before you add a package, library, icon, font or somebody else's
 code, make sure that it fits the MIT license. [More on this](appimage/README.md#licenses)

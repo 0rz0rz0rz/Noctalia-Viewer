@@ -8,7 +8,7 @@
     "no_recent": "Pictures that you open in Noctalia Viewer appear here.",
     "no_wallpapers": "There are no pictures in the wallpaper folder.",
     "no_folder": "Noctalia has no wallpaper folder.",
-    "missing": "The app was not found. Install it, or enter its command in the settings of this plugin.",
+    "missing": "Pictures open in your default app. For recent pictures, install Noctalia Viewer or enter its command in the settings of this plugin.",
     "previous": "Previous page",
     "next": "Next page",
     "page": "{page} of {pages}"

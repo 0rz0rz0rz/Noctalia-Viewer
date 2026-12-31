@@ -1,7 +1,7 @@
 # Noctalia Viewer
 
 A bar icon that opens a panel with your recent pictures and the wallpaper folder. A click opens a picture in the
-[Noctalia Viewer](../../README.md) app.
+[Noctalia Viewer](../README.md) app.
 
 ![The panel with the wallpaper folder](screenshots/panel.png)
 
@@ -12,18 +12,25 @@ A bar icon that opens a panel with your recent pictures and the wallpaper folder
 | ID | `0rz0rz0rz/image-viewer` |
 | Entries | `bar` (bar widget), `main` (panel) |
 | Version | 0.1.0 |
-| Needs | Noctalia 5.4 or newer (plugin API 43), the Noctalia Viewer app, `setsid` (util-linux) |
+| Needs | Noctalia 5.4 or newer (plugin API 43), `setsid` (util-linux), `xdg-open` |
+| Best with | the Noctalia Viewer app |
 
 ## Setup
 
-1. Install the app with [`tools/install.sh`](../../README.md#setup).
-2. Add the plugin's folder, here in `~/Noctalia-Viewer`. Its path must not contain spaces:
+1. Paste these lines into a terminal:
 
    ```sh
-   noctalia msg plugins source add image-viewer path ~/Noctalia-Viewer/noctalia-plugin
+   noctalia msg plugins source add image-viewer git https://github.com/0rz0rz0rz/Noctalia-Viewer
    noctalia msg plugins enable 0rz0rz0rz/image-viewer
    ```
-3. Add the **Noctalia Viewer** widget in **Settings → Bar**.
+2. Add the **Noctalia Viewer** widget in **Settings → Bar**.
+3. Install the [app](../README.md#setup). If you use the AppImage without `tools/install.sh`, enter its full path in the
+   plugin's settings.
+
+### Without the app
+
+The plugin also works alone. It is not a viewer then: it shows your wallpaper folder, and a click opens the picture in your
+default app. *Recent* stays empty, because the app writes that list.
 
 ## Usage
 

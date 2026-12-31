@@ -5,8 +5,8 @@ plugin_api = 43
 author = "0rz0rz0rz"
 license = "MIT"
 icon = "photo"
-description = "Shows your recent pictures and the wallpaper folder in a panel, and opens them in Noctalia Viewer."
-dependencies = ["noctalia-viewer", "setsid"]
+description = "Shows your recent pictures and the wallpaper folder in a panel, and opens them in Noctalia Viewer or your default app."
+dependencies = ["setsid", "xdg-open"]
 tags = ["bar", "panel", "media", "utility"]
 
 [[widget]]

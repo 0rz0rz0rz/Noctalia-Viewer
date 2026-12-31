@@ -17,7 +17,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # One version for the plugin, the AppImage and the release tag.
-version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/noctalia-plugin/image-viewer/plugin.toml" | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/image-viewer/plugin.toml" | head -n 1)"
 [ -n "$version" ] || { echo "No version in plugin.toml" >&2; exit 1; }
 arch="$(uname -m)"
 

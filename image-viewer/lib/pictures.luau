@@ -61,9 +61,12 @@ function M.installed()
   return noctalia.commandExists(name)
 end
 
+-- Without the app, a picture opens in the default one.
 -- setsid: the app stays open when Noctalia restarts, and is none of the few commands a plugin may run at a time.
 function M.open(path)
-  local arguments = { "setsid", "-f", command() }
+  local installed = M.installed()
+  if not installed and not path then return end
+  local arguments = { "setsid", "-f", installed and command() or "xdg-open" }
   if path then table.insert(arguments, path) end
   noctalia.runAsync(arguments)
 end

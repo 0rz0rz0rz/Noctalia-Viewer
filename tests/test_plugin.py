@@ -4,11 +4,12 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parents[1] / "noctalia-plugin" / "image-viewer"
+PLUGIN = Path(__file__).resolve().parents[1] / "image-viewer"
 NOCTALIA = r"""
 local ran, shown, toggled = {}, nil, 0
 local files, folder, config = {}, "~/Walls", "noctalia-viewer"
@@ -69,6 +70,11 @@ assert(find("empty").children[1].props.text == "panel.no_folder" and find("missi
 config = "/opt/Gone.AppImage"
 onOpen()
 assert(find("missing") and find("open").props.enabled == false)
+pictures.open("/p/a.jpg")
+assert(ran[#ran] == "setsid|-f|xdg-open|/p/a.jpg")
+local count = #ran
+pictures.open()
+assert(#ran == count)
 print("ok")
 """
 
@@ -95,6 +101,11 @@ class ManifestTests(unittest.TestCase):
                 node = texts
                 for part in key.rstrip(".").split("."):
                     node = node[part]
+
+    def test_the_catalog_matches(self):
+        sys.path.insert(0, str(PLUGIN.parent / "tools"))
+        import catalog
+        self.assertEqual(catalog.CATALOG.read_text(encoding="utf-8"), catalog.render(), "run tools/catalog.py")
 
     @unittest.skipUnless(shutil.which("noctalia"), "noctalia is not installed")
     def test_lint(self):
