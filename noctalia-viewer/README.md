@@ -48,6 +48,8 @@ noctalia msg panel-toggle 0rz0rz0rz/noctalia-viewer:main
 
 ## Settings
 
+The gear in the panel opens them.
+
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `command` | `string` | `noctalia-viewer` | Starts the app: a name in `PATH`, or the full path of the AppImage |

@@ -71,6 +71,7 @@ render = function()
     ui.row({ key = "header", gap = 8, align = "center" }, {
       ui.label({ text = noctalia.tr("panel.title"), fontSize = 18, fontWeight = "bold", flexGrow = 1 }),
       iconButton("open", "external-link", "panel.open", found, function() open(nil) end),
+      iconButton("settings", "settings", "panel.settings", true, function() noctalia.openSettings() end),
     }),
     ui.row({ key = "tabs", gap = 8 }, { tabButton("recent"), tabButton("wallpapers") }),
   }

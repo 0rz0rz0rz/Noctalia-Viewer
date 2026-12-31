@@ -3,6 +3,7 @@
   "panel": {
     "title": "Pictures",
     "open": "Open Noctalia Viewer",
+    "settings": "Plugin settings",
     "recent": "Recent",
     "wallpapers": "Wallpapers",
     "no_recent": "Pictures that you open in Noctalia Viewer appear here.",

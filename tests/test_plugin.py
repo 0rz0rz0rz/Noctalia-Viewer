@@ -11,7 +11,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1] / "noctalia-viewer"
 NOCTALIA = r"""
-local ran, shown, toggled = {}, nil, 0
+local ran, shown, toggled, settings = {}, nil, 0, 0
 local files, folder, config = {}, "~/Walls", "noctalia-viewer"
 local listing = { "10.jpg", "2.png", "notes.txt", ".hidden.jpg", "B1.JPG", "no-extension" }
 local recent = { pictures = { { path = "/p/a.jpg", preview = "/c/a.jpg" }, { path = "/p/gone.jpg", preview = "/c/gone.jpg" }, 5, { path = 1 } } }
@@ -29,6 +29,7 @@ noctalia = {
   getSetting = function() return 1.5 end,
   runAsync = function(arguments) table.insert(ran, table.concat(arguments, "|")) end,
   togglePanel = function() toggled = toggled + 1 end,
+  openSettings = function() settings = settings + 1 end,
   tr = function(key, values) return key .. (values and ":" .. values.page .. "/" .. values.pages or "") end,
 }
 ui = setmetatable({}, { __index = function(_, kind) return function(props, children) return { kind = kind, props = props, children = children } end end })
@@ -54,6 +55,8 @@ assert(find("tab:recent").props.variant == "primary" and find("picture:/p/a.jpg"
 assert(find("missing") == nil and find("picture:/p/a.jpg").props.radius == 12)
 find("picture:/p/a.jpg").props.onClick()
 assert(ran[1] == "setsid|-f|noctalia-viewer|/p/a.jpg" and toggled == 1)
+find("settings").props.onClick()
+assert(settings == 1)
 find("tab:wallpapers").props.onClick()
 assert(find("picture:/home/me/Walls/2.png") and find("pages") == nil)
 
