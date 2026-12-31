@@ -20,9 +20,9 @@ rotate-clockwise-2 rotate-2 trash wallpaper x zoom-in zoom-out dots loader-2 asp
 if __name__ == "__main__":
     font, names = sys.argv[1], json.loads(Path(sys.argv[2]).read_text())
     codes = {name: names[name] for name in sorted(NAMES)}
-    subprocess.run(["pyftsubset", font, "--unicodes=" + ",".join(f"U+{code:X}" for code in codes.values()),
-                    f"--output-file={ROOT / 'app' / 'fonts' / 'icons.ttf'}"], check=True)
     path = ROOT / "noctalia-viewer-app" / "fonts" / "icons.ttf"
+    subprocess.run(["pyftsubset", font, "--unicodes=" + ",".join(f"U+{code:X}" for code in codes.values()),
+                    f"--output-file={path}"], check=True)
     cut = TTFont(path)  # a name of its own: Noctalia installs the whole font under the old one
     for record in cut["name"].names:
         if record.nameID in (1, 3, 4, 6, 16):
