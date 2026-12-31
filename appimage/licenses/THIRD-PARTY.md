@@ -12,6 +12,7 @@ files. Each keeps its own license. In the AppImage, this list and all texts are 
 | ICU | 73 | Unicode-3.0 | `icu.txt` |
 | Python | 3.12.15 | PSF-2.0, the libraries in it MIT, BSD and similar | `python.txt` |
 | Pillow and the libraries in it | 13.0.0 | MIT-CMU, the libraries BSD, MIT and similar | `pillow.txt` |
+| jeepney | 0.9.0 | MIT | `jeepney.txt` |
 | Tabler Icons | | MIT | `tabler-icons.txt` |
 | Start files of python-appimage | 1.4.7 | MIT | `python-appimage.txt` |
 | AppImage runtime | 20251108 | MIT | `appimage-runtime/` |
@@ -24,8 +25,8 @@ GPL only.
 Where a part offers a choice that includes the GPL, such as FreeType, the other license is used. The LGPL-2.1 and MPL-2.0
 parts are the description of KDE's menu protocol and the Public Suffix List; their source is part of Qt's.
 
-FFmpeg was built without its GPL parts (`--enable-gpl`) and without x264, x265 or other GPL libraries. It plays videos and is
-not used to write any. Its copies of three files from the Independent JPEG Group's library were changed by the FFmpeg project.
+FFmpeg was built without its GPL parts (`--enable-gpl`) and without x264, x265 or other GPL libraries. It plays videos and
+songs and is not used to write any. Its copies of three files from the Independent JPEG Group's library were changed by the FFmpeg project.
 
 This software is based in part on the work of the Independent JPEG Group. Portions of this software are copyright The
 FreeType Project (<https://freetype.org>). All rights reserved.

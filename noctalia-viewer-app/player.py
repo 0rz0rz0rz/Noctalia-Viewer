@@ -1,4 +1,4 @@
-"""Plays videos with Qt Multimedia. Only imported when a video is shown: pictures should not wait for it.
+"""Plays videos and songs with Qt Multimedia. Only imported when one is shown: pictures should not wait for it.
 
 The canvas draws every frame as a QImage, so zoom, fullscreen and the controls work as they do with a picture.
 """
@@ -7,25 +7,59 @@ import concurrent.futures
 
 import shiboken6
 from PySide6.QtCore import QEventLoop, QLoggingCategory, QObject, QTimer, QUrl, Signal
-from PySide6.QtMultimedia import QAudio, QAudioOutput, QMediaPlayer, QVideoSink
+from PySide6.QtGui import QImage
+from PySide6.QtMultimedia import QAudio, QAudioBufferOutput, QAudioOutput, QMediaMetaData, QMediaPlayer, QVideoSink
 
+import folder
 import loader
 
 LOADING, FIRST_FRAME = 8000, 2500  # ms to wait at most
 
 QLoggingCategory.setFilterRules("qt.multimedia.*.info=false")  # it would print the names of the files
 
-# One thread for all first frames: each thread that turns frames into images keeps a graphics context of its own.
+# One thread for all first looks at a file: each thread that turns frames into images keeps a graphics context of its own.
 _grabber = concurrent.futures.ThreadPoolExecutor(1)
 
 
 def first_frame(path):
     """(QImage, length in ms). Called by the loader's workers."""
-    return _grabber.submit(_grab, path).result()
+    def loaded(player):
+        size = player.metaData().value(QMediaMetaData.Key.Resolution)
+        if not player.hasVideo():
+            return loader.LoadError("error.no_video")
+        if size and size.width() * size.height() * 4 > loader.allowed_mb() << 20:
+            return loader.LoadError("error.huge", width=size.width(), height=size.height())
+        return None  # wait for the frame
+
+    def found(frame, player):
+        image = frame.toImage()
+        if image.isNull():
+            raise loader.LoadError("error.video")
+        return image, player.duration()
+    return _grabber.submit(_grab, path, loaded, found, "error.video").result()
 
 
-def _grab(path):
-    player, sink, loop, found = QMediaPlayer(), QVideoSink(), QEventLoop(), []
+def song_tags(path):
+    """({"title", "artist", "album", "cover": QImage}, length in ms), with only the tags that are there."""
+    key = QMediaMetaData.Key
+
+    def loaded(player):  # then wait for the first sound: FFmpeg takes many a file for a song
+        return None if player.hasAudio() else loader.LoadError("error.song")
+
+    def found(_, player):
+        data, tags = player.metaData(), {}
+        for name, one in (("title", key.Title), ("artist", key.ContributingArtist), ("album", key.AlbumTitle), ("cover", key.CoverArtImage)):
+            value = data.value(one)
+            value = ", ".join(value) if isinstance(value, list) else value
+            if value and not (isinstance(value, QImage) and value.isNull()):
+                tags[name] = value
+        return tags, player.duration()
+    return _grabber.submit(_grab, path, loaded, found, "error.song").result()
+
+
+def _grab(path, loaded, convert, error):
+    """Open a file and wait for its first frame, or the first sound of a song. loaded(player) can give an error before that."""
+    player, sink, sound, loop, found = QMediaPlayer(), QVideoSink(), QAudioBufferOutput(), QEventLoop(), []
     status = QMediaPlayer.MediaStatus
 
     def finish(result):
@@ -40,44 +74,44 @@ def _grab(path):
     def status_changed(now):
         if now == status.LoadedMedia:
             timer.start(FIRST_FRAME)
-            size = player.metaData().value(player.metaData().Key.Resolution)
-            if not player.hasVideo():
-                finish(loader.LoadError("error.no_video"))
-            elif size and size.width() * size.height() * 4 > loader.allowed_mb() << 20:
-                finish(loader.LoadError("error.huge", width=size.width(), height=size.height()))
+            result = loaded(player)
+            if result is not None:
+                finish(result)
         elif now in (status.InvalidMedia, status.EndOfMedia):
-            finish(loader.LoadError("error.video"))
+            finish(loader.LoadError(error))
     timer = QTimer(singleShot=True)
-    timer.timeout.connect(lambda: finish(loader.LoadError("error.video")))
+    timer.timeout.connect(lambda: finish(loader.LoadError(error)))
     player.setVideoSink(sink)
     sink.videoFrameChanged.connect(arrived)
+    if folder.is_song(path):
+        player.setAudioBufferOutput(sound)
+        sound.audioBufferReceived.connect(arrived)
     player.mediaStatusChanged.connect(status_changed)
-    player.errorOccurred.connect(lambda *_: finish(loader.LoadError("error.video")))
+    player.errorOccurred.connect(lambda *_: finish(loader.LoadError(error)))
     timer.start(LOADING)
     player.setSource(QUrl.fromLocalFile(path))
     player.play()  # silent, without an audio output
     if not found:
         loop.exec()
     timer.stop()
-    result, length = found[0], player.duration()
-    image = None if isinstance(result, loader.LoadError) else result.toImage()
-    player.stop()
-    for thing in (player, sink, timer, loop):  # now: Python might do it later in another thread, which Qt doesn't allow
-        shiboken6.delete(thing)
-    if image is None:
-        raise result
-    if image.isNull():
-        raise loader.LoadError("error.video")
-    return image, length
+    try:
+        if isinstance(found[0], loader.LoadError):
+            raise found[0]
+        return convert(found[0], player)
+    finally:
+        player.stop()
+        for thing in (player, sink, sound, timer, loop):  # now: Python might do it later in another thread, which Qt doesn't allow
+            shiboken6.delete(thing)
 
 
-class Video(QObject):
-    """One playing video. Has the `frame` and `stop` of an Animation."""
+class Player(QObject):
+    """One playing video or song. Has the `frame` and `stop` of an Animation."""
 
     frame = Signal(object)  # QImage
     changed = Signal()      # playing or not, or the length
     moved = Signal()        # the position
     ended = Signal()
+    broken = Signal()       # it can't be opened any more
 
     def __init__(self, path, volume, muted, parent=None):
         super().__init__(parent)
@@ -139,6 +173,8 @@ class Video(QObject):
     def _status(self, status):
         if status == QMediaPlayer.MediaStatus.EndOfMedia and not self.stopped:
             self.ended.emit()
+        elif status == QMediaPlayer.MediaStatus.InvalidMedia and not self.stopped:
+            self.broken.emit()
 
     def _arrived(self, frame):
         """When drawing takes longer than a frame lasts, skip to the newest one, or the picture would lag behind the sound."""

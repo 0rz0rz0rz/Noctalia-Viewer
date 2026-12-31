@@ -4,6 +4,7 @@ Every picture file is untrusted: a broken, huge or unreadable one ends in a Load
 frozen window.
 """
 
+import contextlib
 import itertools
 import os
 import queue
@@ -18,11 +19,13 @@ from PySide6.QtGui import QColorSpace, QImage, QImageIOHandler, QImageReader
 import folder
 import metadata
 import save
+import tags
 
 LIMIT_MB = 2048  # of decoded pixels: about 500 megapixels
 SMALLEST_LEVEL = 1200
 SVG_SIZE = 4096  # drawings are rendered this large, so that zooming in stays sharp
 WORKERS = 3
+COVER = 1000  # pixels, of a song
 
 
 class LoadError(Exception):
@@ -42,7 +45,8 @@ class Picture:
     animated: bool = False
     alpha: bool = False
     video: bool = False
-    length: int = 0  # of a video, in ms
+    length: int = 0  # of a video or song, in ms
+    song: dict | None = None  # title, artist and album, as far as they are known; `levels` has the cover or nothing
 
     @property
     def size(self):
@@ -121,12 +125,43 @@ def decode_with_pillow(path):
 
 def decode_video(path):
     """The first frame of a video, and its length in ms."""
+    return player().first_frame(path)
+
+
+def player():
     try:
-        import video
+        import player
     except ImportError as error:
         library = str(error).split(":")[0]  # "libpulse.so.0: cannot open shared object file: …"
         raise (LoadError("error.library", name=library) if ".so" in library else LoadError("error.multimedia")) from error
-    return video.first_frame(path)
+    return player
+
+
+def folder_cover(path):
+    """cover.jpg and the like, next to the song."""
+    names = {f"{name}.{kind}" for name in ("cover", "folder", "front", "album") for kind in ("jpg", "jpeg", "png", "webp")}
+    place = os.path.dirname(path)
+    with contextlib.suppress(OSError, LoadError):
+        for name in sorted(os.listdir(place)):
+            if name.lower() in names:
+                return decode(os.path.join(place, name), (COVER, COVER)).levels[0]
+    return None
+
+
+def decode_song(path, seen):
+    found, length = player().song_tags(path)
+    if folder.extension(path) in ("ogg", "oga", "opus"):
+        more = tags.read(path)
+        cover = QImage.fromData(more.pop("cover", b""))
+        found = {**more, **({} if cover.isNull() else {"cover": cover}), **found}
+    cover = found.pop("cover", None) or folder_cover(path)
+    levels = []
+    if cover is not None and not cover.isNull():
+        if max(cover.width(), cover.height()) > COVER:
+            cover = cover.scaled(QSize(COVER, COVER), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        levels = [to_screen(cover)]
+    width, height = levels[0].size().toTuple() if levels else (1, 1)
+    return Picture(path, width, height, levels, True, seen, length=length, song=found)
 
 
 def is_turned(reader):
@@ -164,6 +199,8 @@ def decode(path, box=None):
         picture = finish(path, seen, image, None)
         picture.video, picture.length, picture.alpha = True, length, False
         return picture
+    if folder.is_song(path):
+        return decode_song(path, seen)
     try:
         reader = make_reader(path)
     except LoadError:
@@ -246,7 +283,7 @@ def decode_thumbnail(path, edge):
 def details(path):
     """What the details card shows about the file; runs in a worker."""
     info = os.stat(path)
-    if folder.is_video(path):
+    if folder.is_video(path) or folder.is_song(path):
         return {"bytes": info.st_size, "modified": info.st_mtime}
     with open(path, "rb") as handle:
         blob = metadata.find_exif(handle.read())

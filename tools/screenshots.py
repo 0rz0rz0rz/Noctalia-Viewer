@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Take the pictures of the app for the README: tools/screenshots.py [folder]   (default: docs/screenshots)
 
-Needs ffmpeg for the video. Runs offscreen in a temporary home, with drawn landscapes and Noctalia's default colors: nothing personal gets into them.
+Needs ffmpeg for the video and the songs. Runs offscreen in a temporary home, with drawn landscapes and Noctalia's default colors: nothing personal gets into them.
 """
 
 import math
@@ -109,12 +109,25 @@ def take(home, target):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-loop", "1", "-i", album / "Summer 5.jpg", "-vf", "crop=3600:2024,scale=1280:-2",
                     "-t", "95", "-r", "10", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip], check=True)
     window.open(str(clip))
-    driver.wait(lambda: window.playing_video() and window.film.playing)
+    driver.wait(lambda: window.playing() and window.film.playing)
     window.film.seek(36000)
     driver.wait(lambda: window.film.position > 36000)
     ready()
     window.wake()
     shot("video")
+    music = Path(home, "Music")
+    music.mkdir()
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-i", album / "Summer 6.jpg", "-vf", "crop=2400:2400,scale=800:-1", music / "cover.jpg"], check=True)
+    for number, title in enumerate(("Evening Hills", "Long Way Down", "First Light"), 1):
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "214", "-metadata", f"title={title}",
+                        "-metadata", "artist=Example Artist", "-metadata", "album=Summer", music / f"{number}.flac"], check=True)
+    window.open(str(music / "1.flac"))
+    driver.wait(lambda: window.playing() and window.film.playing and len(window.paths) == 3)
+    window.film.seek(83000)
+    driver.wait(lambda: window.film.position > 83000)
+    ready()
+    window.wake()
+    shot("song")
     driver.close(window)
 
 

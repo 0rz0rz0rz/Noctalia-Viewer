@@ -1,8 +1,10 @@
-"""The window: shows a folder's pictures one at a time and connects the controls, the loader and saving."""
+"""The window: shows a folder's pictures, videos or songs one at a time and connects the controls, the loader and saving."""
 
 import contextlib
+import hashlib
 import json
 import os
+import random
 import shutil
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, QMimeData, QPoint, QProcess, QProcessEnvironment, QSize, Qt, QTimer, QUrl
@@ -17,7 +19,7 @@ import style
 import trash
 from animation import Animation
 from canvas import Canvas
-from controls import Button, Card, ElidedLabel, Message, Question, Slider, Toast, label
+from controls import Button, Card, ElidedLabel, Message, Question, Slider, SongView, Toast, label
 from filmstrip import HEIGHT as STRIP_HEIGHT
 from filmstrip import Filmstrip
 from paths import app_data_dir, watch_with_parents
@@ -36,6 +38,7 @@ SHORTCUTS = {
     "save": "Ctrl+S", "save_copy": "Ctrl+Shift+S", "details": "I", "strip": "T", "slideshow": "F5", "fullscreen": "F",
     "copy": "Ctrl+C", "open": "Ctrl+O", "open_folder": "Ctrl+Shift+O", "wallpaper": "W", "annotate": "A", "show_file": "O", "quit": "Ctrl+Q",
     "play": "Space", "mute": "M", "back": "Shift+Left", "forward": "Shift+Right",
+    "shuffle": "S",
 }
 K, M = Qt.Key, Qt.KeyboardModifier
 KEYS = {
@@ -52,7 +55,7 @@ KEYS = {
     (K.Key_C, True, False): "copy", (K.Key_O, True, False): "open", (K.Key_O, True, True): "open_folder",
     (K.Key_W, False, False): "wallpaper", (K.Key_A, False, False): "annotate", (K.Key_O, False, False): "show_file",
     (K.Key_Q, True, False): "quit", (K.Key_W, True, False): "quit",
-    (K.Key_M, False, False): "mute", (K.Key_Left, False, True): "back", (K.Key_Right, False, True): "forward",
+    (K.Key_M, False, False): "mute", (K.Key_S, False, False): "shuffle", (K.Key_Left, False, True): "back", (K.Key_Right, False, True): "forward",
 }
 REPEATING = {"previous", "next", "zoom_in", "zoom_out", "back", "forward"}
 
@@ -64,7 +67,7 @@ def hint(name):
 class Settings:
     """state.json: a few switches."""
 
-    DEFAULTS = {"strip": False, "details": False, "seconds": 5, "remember": True, "volume": 80, "muted": False}
+    DEFAULTS = {"strip": False, "details": False, "seconds": 5, "remember": True, "volume": 80, "muted": False, "shuffle": False}
 
     def __init__(self):
         self.path = os.path.join(app_data_dir(), "state.json")
@@ -102,7 +105,8 @@ class ViewerWindow(QWidget):
         self.failed = None          # why the current one can't be shown
         self.history, self.future = [], []  # what Ctrl+Z takes back; edits to do again
         self.film, self.sliding, self.saving, self.after_save, self.after_load = None, False, False, None, None
-        self.awake, self.shown_position = None, None  # for videos
+        self.awake, self.controls_on_desktop, self.shown_position = None, None, None  # while something plays
+        self.order, self.advancing, self.art = [], False, None  # of songs: shuffled, moving on by itself, the cover's file
         self.info, self.shown_rows, self.chosen_ratio = {}, None, None
         self.noctalia = shutil.which("noctalia")
         self.icon_family = style.load_icon_font()
@@ -157,6 +161,7 @@ class ViewerWindow(QWidget):
         self.canvas.side_button.connect(lambda way: self.act("next" if way > 0 else "previous"))
         self.canvas.crop_changed.connect(self._crop_changed)
 
+        self.song_view = SongView(self)
         self.message = Message(self)
         self.message.row.addWidget(Button(t("empty.file"), "primary", clicked=lambda: self.act("open")))
         self.message.row.addWidget(Button(t("empty.folder"), "outline", clicked=lambda: self.act("open_folder")))
@@ -173,7 +178,7 @@ class ViewerWindow(QWidget):
 
         self.bar = Card(self)
         self.bar.add(self._icon("chevron-left", "previous"), self._icon("chevron-right", "next"))
-        self.picture_tools, self.video_tools = [self.bar.line()], [self.bar.line()]
+        self.picture_tools, self.player_tools = [self.bar.line()], [self.bar.line()]
         self.zoom_button = Button("100 %", "text", hint("toggle_zoom") + "  (Z)", lambda: self.act("toggle_zoom"))
         self.zoom_button.setFixedWidth(64)
         zoom = [self._icon("zoom-out", "zoom_out"), self.zoom_button, self._icon("zoom-in", "zoom_in")]
@@ -190,9 +195,9 @@ class ViewerWindow(QWidget):
         self.volume_slider.picked.connect(self._set_volume)
         play = [self._icon("player-play", "play"), self.position_slider, self.time_label, self._icon("volume", "mute"), self.volume_slider]
         self.bar.add(*play)
-        self.video_tools += play
+        self.player_tools += play
         self.bar.line()
-        self.bar.add(self._icon("slideshow", "slideshow", True), self._icon("layout-bottombar", "strip", True))
+        self.bar.add(self._icon("arrows-shuffle", "shuffle", True), self._icon("slideshow", "slideshow", True), self._icon("layout-bottombar", "strip", True))
         self.bar.line()
         self.bar.add(self._icon("trash", "trash"))
 
@@ -240,7 +245,7 @@ class ViewerWindow(QWidget):
         self.question.closed.connect(self.setFocus)
         for card in (self.name_card, self.top_card, self.bar, self.crop_bar, self.save_bar, self.strip_card, self.details_card):
             card.installEventFilter(self)
-        for widget in (self.message, self.crop_bar, self.save_bar, self.details_card, self.loading_card, self.toast):
+        for widget in (self.song_view, self.message, self.crop_bar, self.save_bar, self.details_card, self.loading_card, self.toast):
             widget.hide()
         self.controls = (self.name_card, self.top_card, self.bar)
         self.controls_shown = True
@@ -263,7 +268,7 @@ class ViewerWindow(QWidget):
     # -- layout and hiding ---------------------------------------------------------------------------------------------
     def _arrange(self):
         width, height = self.width(), self.height()
-        strip = self.settings.values["strip"] and len(self.paths) > 1 and self.canvas.crop is None
+        strip = self.settings.values["strip"] and len(self.paths) > 1 and self.canvas.crop is None and not self.is_song()
         taken = STRIP_HEIGHT + 2 + 2 * MARGIN if strip else 0
         # beside the picture in a window, over it in fullscreen
         self.canvas.setGeometry(0, 0, width, height - (taken if not self.isFullScreen() else 0))
@@ -271,8 +276,8 @@ class ViewerWindow(QWidget):
         self.strip_card.setVisible(bool(strip and (self.controls_shown or not self.isFullScreen())))
         self.message.setFixedWidth(min(460, width - 2 * MARGIN))
         for card in (self.message, self.name_card, self.top_card, self.bar, self.crop_bar, self.save_bar, self.loading_card, self.toast):
-            if card is self.bar and self.is_video():
-                self._fit_video_tools(width)
+            if card is self.bar and (self.is_video() or self.is_song()):
+                self._fit_player_tools(width)
             card.adjustSize()
         self.top_card.move(width - MARGIN - self.top_card.width(), MARGIN)
         room = self.top_card.x() - 2 * MARGIN - 38 - self.place_label.sizeHint().width()
@@ -286,6 +291,11 @@ class ViewerWindow(QWidget):
         for card in (self.bar, self.crop_bar):
             card.move((width - card.width()) // 2, bottom - card.height())
         above = bottom - self.bar.height() - MARGIN
+        if not self.song_view.isHidden():
+            top = 2 * MARGIN + self.top_card.height()
+            radius = min(style.CARD * self.theme.style.get("radius_scale", 1.0), 40)
+            self.song_view.fit(width - 4 * MARGIN, above - top - MARGIN, radius)
+            self.song_view.move((width - self.song_view.width()) // 2, top + (above - top - self.song_view.height()) // 2)
         for card in (self.save_bar, self.toast):
             if card is self.save_bar or not self.save_bar.isVisibleTo(self):
                 card.move((width - card.width()) // 2, above - card.height())
@@ -322,7 +332,7 @@ class ViewerWindow(QWidget):
         focused = QApplication.focusWidget()
         if in_use or isinstance(focused, Button) or QApplication.activePopupWidget() or self.question.isVisible():
             self.hide_timer.start()
-        elif self.canvas.picture and self.canvas.crop is None:
+        elif self.canvas.picture and self.canvas.crop is None and (not self.is_song() or self.isFullScreen()):
             self.controls_shown = False
             self._refresh()
             if self.isFullScreen():
@@ -338,11 +348,21 @@ class ViewerWindow(QWidget):
         focused = QApplication.focusWidget()
         has_file, picture = bool(self.path), self.canvas.picture
         cropping, editable = self.canvas.crop is not None, bool(picture) and not self.saving and not self.failed
-        is_video = self.is_video()
+        is_song = self.is_song()
+        plays = is_song or self.is_video()
         for widget in self.picture_tools:
-            widget.setVisible(not is_video)
-        for widget in self.video_tools:
-            widget.setVisible(is_video)
+            widget.setVisible(not plays)
+        for widget in self.player_tools:
+            widget.setVisible(plays)
+        for action in ("slideshow", "strip"):
+            self.buttons[action].setVisible(not is_song)
+        self.buttons["shuffle"].setVisible(is_song)
+        self.buttons["shuffle"].setEnabled(len(self.paths) > 1)
+        self.buttons["shuffle"].setChecked(self.settings.values["shuffle"])
+        if picture and picture.song is not None and not self.failed:
+            self.song_view.show_song(picture.levels[0] if picture.levels else None, *self._song_texts(picture))
+        else:
+            self.song_view.hide()
         several = len(self.paths) > 1
         self.name_label.full = readable(os.path.basename(self.path))
         self.place_label.setText(t("position", index=number(self.index + 1), count=number(len(self.paths))) if several else "")
@@ -366,7 +386,7 @@ class ViewerWindow(QWidget):
         self.buttons["strip"].setChecked(self.settings.values["strip"])
         self.buttons["details"].setChecked(self.settings.values["details"])
         self.buttons["slideshow"].setChecked(self.sliding)
-        self._video_changed()
+        self._player_changed()
         self.details_card.setVisible(self.settings.values["details"] and has_file and not cropping and not self.sliding)
         if not self.details_card.isHidden():
             self._fill_details()
@@ -409,15 +429,20 @@ class ViewerWindow(QWidget):
         if os.path.isdir(path):
             self._select("", [])
             self.folder = path
-            self.jobs.request(("list", path), 0, folder.list_folder, path)
+            self._list(0)
             self._refresh()
         else:
             self.folder = os.path.dirname(path)
             known = path in self.paths
+            self.order = []  # shuffle again from here
             self._remember(path)  # first: a picture that is loaded already gets its preview right away
             self._select(path, self.paths if known else [path])
             if not known:
-                self.jobs.request(("list", self.folder), 1, folder.list_folder, self.folder)
+                self._list(1)
+
+    def _list(self, priority):
+        songs = self.is_song() if self.path else None
+        self.jobs.request(("list", self.folder, songs), priority, folder.list_folder, self.folder, songs)
 
     def box(self):
         screen = self.screen()
@@ -428,6 +453,7 @@ class ViewerWindow(QWidget):
         """Make `path` the current picture. The old one stays visible until the new one is there."""
         if paths is not None:
             self.paths = paths
+        self.advancing = False
         self._stop_film()
         self.full_timer.stop()
         self.index = self.paths.index(path) if path in self.paths else -1
@@ -455,8 +481,32 @@ class ViewerWindow(QWidget):
     def _neighbors(self):
         if self.index < 0 or len(self.paths) < 2:
             return []
-        places = [(self.index + step) % len(self.paths) for step in (1, -1, 2)]
-        return list(dict.fromkeys(self.paths[place] for place in places if place != self.index))
+        paths = self.sequence()
+        here = paths.index(self.path)
+        places = [(here + step) % len(paths) for step in (1, -1, 2)]
+        return list(dict.fromkeys(paths[place] for place in places if place != here))
+
+    def sequence(self):
+        """The files in the order in which Next goes through them."""
+        if not (self.settings.values["shuffle"] and self.is_song() and self.path in self.paths):
+            return self.paths
+        if len(self.order) != len(self.paths) or set(self.order) != set(self.paths):
+            there, known = set(self.paths), set(self.order)
+            order = [path for path in self.order if path in there]
+            if self.path not in known:
+                order.insert(0, self.path)
+            here = order.index(self.path)
+            rest = [path for path in self.paths if path not in known and path != self.path] + order[here + 1:]
+            random.shuffle(rest)
+            self.order = order[:here + 1] + rest
+        return self.order
+
+    def _step(self, step):
+        paths = self.sequence()
+        if self.path in paths:
+            self.go(self.paths.index(paths[(paths.index(self.path) + step) % len(paths)]))
+        else:
+            self.go(0)
 
     def go(self, index):
         if self.paths and index != self.index and not self.saving:
@@ -472,7 +522,7 @@ class ViewerWindow(QWidget):
         if picture.animated and not self.film:
             self.film = Animation(picture.path, self)
             self.film.frame.connect(self.canvas.show_frame)
-        elif picture.video and not self.film:
+        elif (picture.video or picture.song is not None) and not self.film:
             self._play(picture)
         if not picture.complete:
             self.full_timer.start()
@@ -508,24 +558,44 @@ class ViewerWindow(QWidget):
             if self.awake:
                 self.awake.set(False)
 
-    # -- video ---------------------------------------------------------------------------------------------------------
+    # -- videos and songs ----------------------------------------------------------------------------------------------
     def is_video(self):
         return folder.is_video(self.path)
 
-    def playing_video(self):
-        """The player, if a video is on the screen."""
+    def is_song(self):
+        return folder.is_song(self.path)
+
+    def _song_texts(self, picture):
+        """(title, artist and album)"""
+        song = picture.song or {}
+        title = song.get("title") or os.path.splitext(os.path.basename(picture.path))[0]
+        return readable(title), "  ·  ".join(readable(song[name]) for name in ("artist", "album") if song.get(name))
+
+    def playing(self):
+        """The player, if a video or song is on."""
         return self.film if self.film and not isinstance(self.film, Animation) else None
 
     def _play(self, picture):
-        from video import StayAwake, Video
+        from mpris import Controls
+        from player import Player, StayAwake
         self.awake = self.awake or StayAwake()
-        self.film = Video(picture.path, self.settings.values["volume"], self.settings.values["muted"], self)
+        if not self.controls_on_desktop:
+            self.controls_on_desktop = Controls(lambda: self.playing().position if self.playing() else 0, self)
+            self.controls_on_desktop.asked.connect(self._asked)
+        self._write_art(picture)
+        self.film = Player(picture.path, self.settings.values["volume"], self.settings.values["muted"], self)
         self.film.frame.connect(self.canvas.show_frame)
-        self.film.changed.connect(self._video_changed)
-        self.film.moved.connect(self._video_moved)
-        self.film.ended.connect(self._next_slide)
+        self.film.changed.connect(self._player_changed)
+        self.film.moved.connect(self._player_moved)
+        self.film.broken.connect(self._player_broken)
+        self.film.ended.connect(self._next_song if picture.song is not None else self._next_slide)
 
-    def _fit_video_tools(self, width):
+    def _player_broken(self):
+        self._stop_film()
+        self.previews.pop(self.path, None)
+        self._show_error(loader.LoadError("error.song" if self.is_song() else "error.video"))
+
+    def _fit_player_tools(self, width):
         """The sliders take what is left: first the volume goes, then the position gets shorter."""
         longest = duration(self.canvas.picture.length if self.canvas.picture else 0)
         self.time_label.ensurePolished()
@@ -536,19 +606,101 @@ class ViewerWindow(QWidget):
         room = width - 2 * MARGIN - self.bar.sizeHint().width()
         self.position_slider.setFixedWidth(60 + min(max(room, 0), 300))
 
-    def _video_changed(self):
-        video, muted = self.playing_video(), self.settings.values["muted"]
-        for widget in self.video_tools:
+    def _player_changed(self):
+        video, muted = self.playing(), self.settings.values["muted"]
+        for widget in self.player_tools:
             widget.setEnabled(bool(video))
         self.buttons["play"].set_icon("player-pause" if video and video.playing else "player-play")
         self.buttons["mute"].set_icon("volume-off" if muted else "volume")
         if self.awake:
-            self.awake.set(bool(video and video.playing))
+            self.awake.set(bool(video and video.playing and not self.is_song()))
+        if self.controls_on_desktop:
+            self._tell_desktop(video)
         self.shown_position = None
-        self._video_moved()
+        self._player_moved()
 
-    def _video_moved(self):
-        video = self.playing_video()
+    def _tell_desktop(self, player):
+        """For the media controls in the bar and the media keys."""
+        picture = self.canvas.picture
+        if self.failed or not (self.is_video() or self.is_song()):
+            self.controls_on_desktop.hide()
+            self._remove_art()
+        elif player and picture:  # between two songs there is none for a moment
+            song = {name: readable(value) for name, value in (picture.song or {}).items()}
+            self.controls_on_desktop.show(
+                player.playing or player.length <= 0, self._song_texts(picture)[0], song.get("artist", ""), song.get("album", ""),
+                player.length, self.art and QUrl.fromLocalFile(self.art).toString(QUrl.ComponentFormattingOption.FullyEncoded),
+                self.settings.values["volume"], self.settings.values["shuffle"], len(self.paths) > 1,
+                hashlib.sha256(os.fsencode(picture.path)).hexdigest()[:16])
+
+    def _write_art(self, picture):
+        """The media controls want the cover as a file. It is only there while it plays, in memory."""
+        self._remove_art()
+        place = os.environ.get("XDG_RUNTIME_DIR")
+        if place and picture.levels:
+            name = hashlib.sha256(os.fsencode(picture.path)).hexdigest()[:16]
+            data = recent.jpeg(picture.levels[-1], 512)
+            with contextlib.suppress(OSError):
+                path = os.path.join(place, f"noctalia-viewer-{name}.jpg")
+                recent.write_private(path, data)
+                self.art = path
+
+    def _remove_art(self):
+        if self.art:
+            with contextlib.suppress(OSError):
+                os.unlink(self.art)
+            self.art = None
+
+    def _asked(self, what, value):
+        """Somebody used the media controls or a media key."""
+        player = self.playing()
+        if what == "Raise":
+            self.raise_()
+            self.activateWindow()
+        elif what == "Quit":
+            QTimer.singleShot(0, self.close)
+        elif what in ("Next", "Previous"):
+            self.act(what.lower())
+        elif what == "Shuffle" and self.is_song() and value != self.settings.values["shuffle"]:
+            self.act("shuffle")
+        elif what == "Volume" and value == value:  # not NaN
+            self._set_volume(round(100 * min(max(value, 0), 1)))
+            self.volume_slider.setValue(self.settings.values["volume"])
+        elif player and (what == "PlayPause" or what == "Play" and not player.playing or what == "Pause" and player.playing):
+            self.act("play")
+        elif player and what == "Stop":
+            if player.playing:
+                player.toggle()
+            self._jump(0)
+        elif player and what in ("Seek", "SetPosition"):
+            wanted = value // 1000 + (player.position if what == "Seek" else 0)
+            if what == "Seek" and wanted > player.length > 0:
+                self.act("next")  # as MPRIS wants it
+            elif what == "Seek" or 0 <= wanted <= player.length:
+                self._jump(wanted)
+
+    def _jump(self, position):
+        self.film.seek(position)
+        if self.controls_on_desktop:
+            self.controls_on_desktop.jumped()
+
+    def _next_song(self):
+        """A song has ended. After the last one it is quiet."""
+        paths = self.sequence()
+        if self.path in paths[:-1]:
+            self._select(paths[paths.index(self.path) + 1])
+            self.advancing = True
+
+    def do_shuffle(self):
+        self.settings.set("shuffle", not self.settings.values["shuffle"])
+        self.order = []
+        for near in self._neighbors():
+            if near not in self.previews:
+                self.jobs.request(("preview", near), 2, loader.decode, near, self.box())
+        self._refresh()
+
+    def _player_moved(self):
+        video = self.playing()
         length, position = (video.length, video.position) if video else (0, 0)
         step = position // 100
         if self.controls_shown and step != self.shown_position:
@@ -558,9 +710,9 @@ class ViewerWindow(QWidget):
             self.time_label.setText(f"{duration(position)} / {duration(length)}")
 
     def _seek(self):
-        video = self.playing_video()
+        video = self.playing()
         if video and video.length > 0:
-            video.seek(self.position_slider.value() * video.length // 1000)
+            self._jump(self.position_slider.value() * video.length // 1000)
 
     def _set_volume(self, percent):
         self.settings.values.update(volume=percent, muted=False)
@@ -568,22 +720,25 @@ class ViewerWindow(QWidget):
         self._apply_volume()
 
     def _apply_volume(self):
-        if self.playing_video():
+        if self.playing():
             self.film.set_volume(self.settings.values["volume"], self.settings.values["muted"])
-        self._video_changed()
+        self._player_changed()
 
     def do_play(self):
+        again = not self.film.playing and self.film.position >= self.film.length > 0
         self.film.toggle()
+        if again and self.controls_on_desktop:
+            self.controls_on_desktop.jumped()
 
     def do_mute(self):
         self.settings.set("muted", not self.settings.values["muted"])
         self._apply_volume()
 
     def do_back(self):
-        self.film.seek(self.film.position - SKIP)
+        self._jump(self.film.position - SKIP)
 
     def do_forward(self):
-        self.film.seek(self.film.position + SKIP)
+        self._jump(self.film.position + SKIP)
 
     def _want_thumbnails(self, paths):
         wanted = set(paths)
@@ -613,7 +768,7 @@ class ViewerWindow(QWidget):
         elif kind == "details" and path == self.path and not failed:
             self.info = result
             self._fill_details()
-        elif kind == "list" and path == self.folder:
+        elif kind == "list" and path == self.folder and key[2] == (self.is_song() if self.path else None):
             self._listed(result if not failed else [], failed)
         elif kind == "plan":
             self._planned(path, key[2], result)
@@ -631,6 +786,8 @@ class ViewerWindow(QWidget):
         self.failed, self.after_load = error, None
         if self.sliding:
             self.slide_timer.start(1000)
+        elif self.advancing:  # a broken song doesn't end the music
+            QTimer.singleShot(1000, lambda path=self.path: self.path == path and self.failed and self._next_song())
         self.controls_shown = True
         self._refresh()
 
@@ -664,11 +821,11 @@ class ViewerWindow(QWidget):
     def _folder_changed(self):
         if self.saving or not self.folder:
             return
-        self.jobs.request(("list", self.folder), 1, folder.list_folder, self.folder)
+        self._list(1)
         for path, picture in list(self.previews.items()):
             with contextlib.suppress(OSError):
                 if save.stamp(path) != picture.stamp:
-                    if path == self.path and picture.video:
+                    if path == self.path and (picture.video or picture.song is not None):
                         continue  # don't start it again while it is still being recorded or copied
                     self.strip.forget(path)
                     if path != self.path:
@@ -695,9 +852,13 @@ class ViewerWindow(QWidget):
         if self.canvas.crop is not None and name not in ("fullscreen", "quit"):
             return
         only_pictures = {"rotate_left", "rotate_right", "crop", "save", "save_copy", "copy", "wallpaper", "annotate"}
-        if name in only_pictures and self.is_video():
+        if name in only_pictures and (self.is_video() or self.is_song()):
             return
-        if name in ("play", "mute", "back", "forward") and not self.playing_video():
+        if self.is_song() and name in ("zoom_in", "zoom_out", "fit", "actual", "toggle_zoom", "slideshow", "strip"):
+            return
+        if name == "shuffle" and not self.is_song():
+            return
+        if name in ("play", "mute", "back", "forward") and not self.playing():
             return
         needs_picture = {"rotate_left", "rotate_right", "crop", "save", "save_copy", "copy", "zoom_in", "zoom_out", "fit", "actual", "toggle_zoom"}
         needs_file = {"trash", "wallpaper", "annotate", "show_file"}
@@ -711,16 +872,20 @@ class ViewerWindow(QWidget):
         getattr(self, "do_" + name)()
 
     def do_previous(self):
-        self.go(self.index - 1)
+        self._step(-1)
 
     def do_next(self):
-        self.go(self.index + 1)
+        self._step(1)
 
     def do_first(self):
-        self.go(0)
+        self._jump_to(0)
 
     def do_last(self):
-        self.go(len(self.paths) - 1)
+        self._jump_to(-1)
+
+    def _jump_to(self, place):
+        if self.paths:
+            self.go(self.paths.index(self.sequence()[place]))
 
     def do_zoom_in(self):
         self.canvas.zoom_by(1)
@@ -761,7 +926,7 @@ class ViewerWindow(QWidget):
         from PySide6.QtWidgets import QFileDialog
         if folder_only:
             return QFileDialog.getExistingDirectory(self, t("open.folder"), self.folder)
-        patterns = " ".join(f"*.{name}" for name in sorted(folder.PICTURES | folder.VIDEOS))
+        patterns = " ".join(f"*.{name}" for name in sorted(folder.PICTURES | folder.VIDEOS | folder.SONGS))
         return QFileDialog.getOpenFileName(self, t("open.file"), self.folder, f"{t('open.filter')} ({patterns});;{t('open.all')} (*)")[0]
 
     def do_open(self):
@@ -868,7 +1033,8 @@ class ViewerWindow(QWidget):
 
     # trash
     def do_trash(self):
-        path, place = self.path, self.index
+        path, order = self.path, list(self.sequence())
+        place = order.index(path) if path in order else 0
         self._stop_film()
         try:
             item = trash.move(path)
@@ -876,8 +1042,8 @@ class ViewerWindow(QWidget):
             self.question.ask(t("trash.failed"), t("trash.failed.text", detail=str(error)), [(t("dialog.close"), "primary", None)])
             return
         self.canvas.edit = Edit()
-        paths = [other for other in self.paths if other != path]
-        self._select(paths[min(place, len(paths) - 1)] if paths else "", paths)
+        order = [other for other in order if other != path]
+        self._select(order[min(place, len(order) - 1)] if order else "", [other for other in self.paths if other != path])
         self.history.append(("trash", item))
         self.tell(t("toast.trashed"), t("action.undo"), self.do_undo, seconds=8)
 
@@ -890,7 +1056,7 @@ class ViewerWindow(QWidget):
             return
 
         def show():
-            if os.path.dirname(item.original) == self.folder:
+            if os.path.dirname(item.original) == self.folder and folder.is_song(item.original) == self.is_song():
                 paths = sorted({*self.paths, item.original}, key=folder.natural_key)
                 self._select(item.original, paths)
             else:
@@ -1098,7 +1264,7 @@ class ViewerWindow(QWidget):
 
     def _time_slide(self):
         """A picture stays for some seconds, a video until its end."""
-        if self.sliding and self.playing_video():
+        if self.sliding and self.playing():
             self.film.play()
         elif self.sliding:
             self.slide_timer.start(self.settings.values["seconds"] * 1000)
@@ -1117,7 +1283,10 @@ class ViewerWindow(QWidget):
     def detail_rows(self):
         info, picture = self.info, self.canvas.picture
         rows = [("name", readable(os.path.basename(self.path))), ("folder", readable(os.path.basename(self.folder) or self.folder))]
-        if picture and picture.path == self.path:
+        if picture and picture.path == self.path and picture.song is not None:
+            rows += [(name, readable(picture.song[name])) for name in ("title", "artist", "album") if picture.song.get(name)]
+            rows.append(("length", duration(picture.length)))
+        elif picture and picture.path == self.path:
             width, height = self.canvas.shown_size()
             megapixels = width * height / 1e6
             rows.append(("size", t("details.megapixels" if megapixels >= 0.95 else "details.pixels", width=number(width),
@@ -1172,13 +1341,13 @@ class ViewerWindow(QWidget):
         if self.question.isVisible() or self.canvas.crop is not None:
             return
         menu = QMenu(self)
-        has_file, is_video = bool(self.path), self.is_video()
-        picture = bool(self.canvas.picture) and not self.saving and not is_video
+        has_file, plays = bool(self.path), self.is_video() or self.is_song()
+        picture = bool(self.canvas.picture) and not self.saving and not plays
 
         def add(name, enabled=True):
             menu.addAction(f"{t('action.' + name)}\t{SHORTCUTS.get(name, '')}", lambda: self.act(name)).setEnabled(enabled)
-        if self.playing_video():
-            for name in ("play", "back", "forward", "mute"):
+        if self.playing():
+            for name in ("play", "back", "forward", "mute", *(["shuffle"] if self.is_song() else [])):
                 add(name)
             menu.addSeparator()
         add("open")
@@ -1187,8 +1356,8 @@ class ViewerWindow(QWidget):
         add("copy", picture)
         add("show_file", has_file)
         if self.noctalia:
-            add("wallpaper", has_file and not is_video)
-            add("annotate", has_file and not is_video)
+            add("wallpaper", has_file and not plays)
+            add("annotate", has_file and not plays)
         menu.addSeparator()
         add("save", bool(self.canvas.edit))
         add("save_copy", picture)
@@ -1211,7 +1380,7 @@ class ViewerWindow(QWidget):
         menu.popup(place or self.top_card.mapToGlobal(self.top_card.rect().bottomRight()) + QPoint(1 - menu.sizeHint().width(), 6))
 
     def _remember(self, path):
-        if self.settings.values["remember"]:
+        if self.settings.values["remember"] and not folder.is_song(path):  # the plugin shows pictures
             recent.add(path)
 
     def _toggle_remember(self):
@@ -1242,7 +1411,7 @@ class ViewerWindow(QWidget):
             action = "zoom_in"
         elif action is None and key in (K.Key_Minus, K.Key_Underscore):
             action = "zoom_out"
-        if key == K.Key_Space and action == "next" and self.is_video():
+        if key == K.Key_Space and action == "next" and (self.is_video() or self.is_song()):
             action = "play"
         if action and (not event.isAutoRepeat() or action in REPEATING):
             self.act(action)
@@ -1270,6 +1439,9 @@ class ViewerWindow(QWidget):
         if self.path and not self.failed:
             self._remember(self.path)
         self._stop_film()
+        if self.controls_on_desktop:
+            self.controls_on_desktop.close()
+        self._remove_art()
         if self.volume_timer.isActive():
             self.settings.write()
         self.jobs.close()

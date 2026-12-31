@@ -80,7 +80,7 @@ find "$appdir/usr/bin" "$stdlib/../../bin" -mindepth 1 ! -name 'python*' -delete
 # checked; a new one stops the build until it is, too.
 for info in "$stdlib"/site-packages/*.dist-info; do
     case "$(basename "$info")" in
-        pillow-*|pyside6_essentials-*|pyside6_addons-*|shiboken6-*) ;;
+        pillow-*|jeepney-*|pyside6_essentials-*|pyside6_addons-*|shiboken6-*) ;;
         *) echo "Check the license first: $(basename "$info")" >&2; exit 1 ;;
     esac
 done
@@ -100,12 +100,14 @@ cp -R "$here"/licenses/. "$licenses/"
 cp "$root/LICENSE" "$licenses/LICENSE"
 cp "$root/noctalia-viewer-app/fonts/LICENSE-tabler-icons.txt" "$licenses/tabler-icons.txt"
 cp "$stdlib"/site-packages/pillow-*.dist-info/licenses/LICENSE "$licenses/pillow.txt"
+cp "$stdlib"/site-packages/jeepney-*.dist-info/licenses/LICENSE "$licenses/jeepney.txt"
 # The versions in the notice and the collected texts must be the ones inside.
 qt="$(sed -n 's/^PySide6-Essentials==//p' "$here/requirements.txt")"
 grep -qF "inside Qt $qt and PySide6 $qt" "$licenses/qt-third-party.txt" && compgen -G "$pyside/Qt/lib/libicuuc.so.73*" >/dev/null \
     || { echo "Run tools/collect_licenses.py for Qt $qt, and check ICU_VERSION there" >&2; exit 1; }
 for version_of in "Qt | $qt" "PySide6 and Shiboken6 | $qt" \
     "Pillow and the libraries in it | $(sed -n 's/^pillow==//p' "$here/requirements.txt")" \
+    "jeepney | $(sed -n 's/^jeepney==//p' "$here/requirements.txt")" \
     "FFmpeg, as built by Qt | $(grep -aoE 'FFmpeg version [0-9.]+' "$pyside"/Qt/lib/libavutil.so.* | head -n 1 | sed 's/.* //')" \
     "Python | $(basename "$work"/base/python*.AppImage | sed 's/^python\([0-9.]*\)-.*/\1/')" \
     "AppImage runtime | $(sed -n "s#^RUNTIME_URL_$arch=.*/download/\([^/]*\)/.*#\1#p" "$here/pins.sh")"; do

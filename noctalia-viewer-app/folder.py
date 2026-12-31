@@ -1,4 +1,4 @@
-"""The pictures and videos of a folder, in natural order (2.jpg before 10.jpg). Qt-free."""
+"""The pictures and videos of a folder, or its songs, in natural order (2.jpg before 10.jpg). Qt-free."""
 
 import os
 import re
@@ -10,6 +10,7 @@ PICTURES = frozenset((
     "pbm pgm ppm pcx xbm xpm "
     "3fr arw cr2 cr3 crw dcr dng erf fff iiq k25 kdc mef mos mrw nef nrw orf pef raf raw rw2 rwl sr2 srf srw x3f").split())
 VIDEOS = frozenset("mp4 m4v mov mkv webm avi mpg mpeg ogv wmv flv 3gp 3g2 mts m2ts".split())
+SONGS = frozenset("mp3 flac ogg oga opus m4a m4b aac wav wma aif aiff".split())
 
 DIGITS = re.compile(r"(\d+)")
 
@@ -22,8 +23,15 @@ def is_video(name):
     return extension(name) in VIDEOS
 
 
-def is_shown(name):
-    return not name.startswith(".") and (extension(name) in PICTURES or is_video(name))
+def is_song(name):
+    return extension(name) in SONGS
+
+
+def list_folder(folder, songs=None):
+    """Its pictures and videos, or its songs: they don't mix. None: the songs only when there is nothing else."""
+    if songs is None:
+        return _list(folder, PICTURES | VIDEOS) or _list(folder, SONGS)
+    return _list(folder, SONGS if songs else PICTURES | VIDEOS)
 
 
 def natural_key(path):
@@ -35,12 +43,12 @@ def natural_key(path):
     return parts, name
 
 
-def list_folder(folder):
-    """Every picture and video directly in `folder`; raises OSError when it can't be read."""
+def _list(folder, extensions):
+    """Every such file directly in `folder`; raises OSError when it can't be read."""
     paths = []
     with os.scandir(folder) as entries:
         for entry in entries:
-            if is_shown(entry.name):
+            if not entry.name.startswith(".") and extension(entry.name) in extensions:
                 try:
                     if entry.is_file():  # follows links
                         paths.append(os.path.join(folder, entry.name))

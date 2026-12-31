@@ -84,7 +84,7 @@ class Canvas(QWidget):
 
     def zoom_to(self, zoom, at=None):
         """`at`: the point of the window that stays in place."""
-        if not self.picture or self.crop is not None:
+        if not self.picture or self.picture.song is not None or self.crop is not None:
             return
         lowest = self.fit_zoom()
         zoom = min(MAX_ZOOM, max(zoom, min(lowest, 1.0)))
@@ -141,7 +141,7 @@ class Canvas(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), self.background)
-        if not self.picture:
+        if not self.picture or self.picture.song is not None:  # the window shows the cover of a song
             return
         area = self.picture_rect()
         ratio = self.devicePixelRatioF()
@@ -296,7 +296,7 @@ class Canvas(QWidget):
     # -- pointer -------------------------------------------------------------------------------------------------------
     def can_pan(self):
         area = self.picture_rect()
-        return self.picture is not None and (area.width() > self.width() + 1 or area.height() > self.height() + 1)
+        return self.picture is not None and self.picture.song is None and (area.width() > self.width() + 1 or area.height() > self.height() + 1)
 
     def _cursor(self, point):
         shape = Qt.CursorShape.ArrowCursor

@@ -13,7 +13,7 @@ first time, a network connection. Only x86_64 has been built and tested.
 | --- | --- |
 | `build-appimage.sh` | Builds the AppImage |
 | `prune-qt.py` | Leaves out the parts of Qt that the app does not use |
-| `fetch-pinned.sh` | Downloads Python, Qt with FFmpeg, Pillow and the build tools into `cache/` and checks every file |
+| `fetch-pinned.sh` | Downloads Python, Qt with FFmpeg, Pillow, jeepney and the build tools into `cache/` and checks every file |
 | `pins.sh`, `*.lock` | The versions and checksums of those files |
 | `requirements.txt` | The Python packages inside the AppImage |
 | `licenses/` | The licenses of everything inside, and where to get the source code |
@@ -32,6 +32,7 @@ dist/Noctalia-Viewer-*.AppImage --selftest /tmp/noctalia-viewer.png
 | --- | --- |
 | Open | JPEG, PNG, WebP, AVIF, GIF, SVG, TIFF, BMP, ICO, JPEG 2000, TGA, QOI, DDS, PCX, PPM, PSD with 8 bits per channel |
 | Play | MP4, MOV, MKV, WebM and others with H.264, HEVC, VP8, VP9 or MPEG-4 |
+| Play as songs | MP3, FLAC, OGG, Opus, M4A, AAC, WAV, WMA, AIFF |
 | Don't open | AV1 videos, HEIC, JPEG XL, EXR, HDR, PSD with 16 bits per channel. XCF, KRA and RAW have no sample and are not expected to work. |
 
 FFmpeg decodes AV1 only with the help of dav1d, which Qt's build leaves out, or of a graphics card. From source, AV1 plays.

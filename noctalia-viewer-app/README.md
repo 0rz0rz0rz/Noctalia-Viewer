@@ -3,7 +3,7 @@
 <img src="../docs/screenshots/viewer.png" alt="The viewer" width="520">
 
 ```sh
-python3 noctalia-viewer-app/main.py [picture, video or folder]
+python3 noctalia-viewer-app/main.py [picture, video, song or folder]
 python3 noctalia-viewer-app/main.py --selftest      # checks itself without a window, lists the formats and saves a picture
 ```
 
@@ -41,7 +41,8 @@ Noctalia Calc.
 | `canvas.py` | Draws the picture: zoom, pan, crop frame |
 | `controls.py`, `filmstrip.py`, `style.py` | Buttons, cards, questions, previews, and Noctalia's look |
 | `loader.py`, `animation.py` | Decode in the background |
-| `video.py` | Plays videos with Qt Multimedia |
+| `player.py`, `tags.py` | Play videos and songs with Qt Multimedia; titles and covers from OGG and Opus files |
+| `mpris.py` | The media controls in the bar, and the media keys |
 | `save.py`, `metadata.py`, `trash.py` | Everything that touches a picture file |
 | `folder.py`, `recent.py`, `strings.py` | Folder lists, recent pictures, texts and number formats |
 | `host/` | Colors, font and corners |
@@ -56,14 +57,19 @@ Noctalia Calc.
   1080p and 4K videos (H.264) played with their full 60 frames per second.
 - Videos are decoded by the processor. To try the graphics card, start the app with
   `QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi` (Intel, AMD) or `cuda` (NVIDIA).
-- A video can't make the app go online: FFmpeg may only read files.
+- A video or song can't make the app go online: FFmpeg may only read files.
+- Songs and pictures of a folder don't mix: the arrow keys stay with the kind that you opened. A folder shows its songs only
+  if it has no pictures or videos. The music ends with the last song, and when the window closes.
+- A song without a cover of its own shows `cover`, `folder`, `front` or `album` (JPEG, PNG or WebP) from its folder.
+- The media controls (MPRIS) are there while a video or song is open. They get the cover as a file in `$XDG_RUNTIME_DIR`,
+  readable only for you, which is deleted afterwards.
 
 ## Files
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/noctalia-viewer/state.json` | Which cards are open, the slideshow speed, the volume |
-| `~/.local/share/noctalia-viewer/recent.json`, `recent/` | The last 24 opened pictures with small previews, for the plugin |
+| `~/.local/share/noctalia-viewer/state.json` | Which cards are open, the slideshow speed, the volume, shuffle |
+| `~/.local/share/noctalia-viewer/recent.json`, `recent/` | The last 24 opened pictures and videos, never songs, with small previews, for the plugin |
 
 Only you can read them. Switch off **⋯ → Remember recent files** and the list and its previews are deleted.
 

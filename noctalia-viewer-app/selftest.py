@@ -1,4 +1,4 @@
-"""--selftest: open, turn, save and delete generated pictures, play a video in a temporary folder, and list the formats that work."""
+"""--selftest: open, turn, save and delete generated pictures, play a video and a song in a temporary folder, and list the formats that work."""
 
 import os
 import sys
@@ -7,7 +7,7 @@ import traceback
 
 import driver
 
-# One small red picture or video per format
+# One small red picture or video per format, and a song with a red cover
 SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
 
 
@@ -60,7 +60,7 @@ def check(home, target):
     print("formats that open: " + " ".join(works))
     if fails:
         print("formats that don't: " + " ".join(fails))
-    needed = {"jpg", "png", "webp", "gif", "svg", "tif", "bmp", "avif", "mp4", "webm"} - set(works)
+    needed = {"jpg", "png", "webp", "gif", "svg", "tif", "bmp", "avif", "mp4", "webm", "mp3"} - set(works)
     if needed:
         raise RuntimeError(f"cannot open {' '.join(sorted(needed))}")
 
@@ -77,8 +77,10 @@ def check(home, target):
     window.act("rotate_right")
     window.act("save")
     driver.wait(lambda: not window.saving and window.canvas.picture and window.canvas.picture.size == (1000, 1600))
-    window.open(samples()["webm"])
-    driver.wait(lambda: window.playing_video() and window.film.playing and window.film.position > 300)
+    for name in ("webm", "mp3"):
+        window.open(samples()[name])
+        driver.shown(window, samples()[name])
+        driver.wait(lambda: window.playing() and window.film.playing and window.film.position > 300)
     window.open(first)
     driver.shown(window, first)
     driver.wait(lambda: len(window.paths) == 2)

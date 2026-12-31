@@ -1,6 +1,7 @@
 """The small building blocks of the window: buttons, sliders, cards, a message, a question."""
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QBrush, QPainter, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
 from icons import ICONS
@@ -148,6 +149,55 @@ class Message(QWidget):
         self.text.setText(text)
         self.buttons.setVisible(buttons)
         self.show()
+
+
+class SongView(QWidget):
+    """The cover, the title and the artist of a song. Clicks go through to the canvas."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        self.cover, self.glyph = QLabel(), label(ICONS["music"], look="glyph")
+        self.title, self.text = ElidedLabel("heading", Qt.TextElideMode.ElideRight), ElidedLabel("muted", Qt.TextElideMode.ElideRight)
+        for widget in (self.cover, self.glyph, self.title, self.text):
+            widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            box.addWidget(widget, 0, Qt.AlignmentFlag.AlignHCenter)
+        box.insertSpacing(2, 8)
+        self.image = self.drawn = None
+
+    def show_song(self, image, title, text):
+        self.image, self.title.full, self.text.full = image, title, text
+        self.cover.setVisible(image is not None)
+        self.glyph.setVisible(image is None)
+        self.text.setVisible(bool(text))
+        self.show()
+
+    def fit(self, width, height, radius):
+        """The size that it takes of this room."""
+        self.title.set_text(self.title.full, width)
+        self.text.set_text(self.text.full, width)
+        edge = max(48, min(420, width, height - 70))
+        ratio = self.devicePixelRatioF()
+        wanted = (self.image.cacheKey(), edge, radius, ratio) if self.image is not None else None
+        if wanted and wanted != self.drawn:
+            self.drawn = wanted
+            image = self.image.scaled(round(edge * ratio), round(edge * ratio), Qt.AspectRatioMode.KeepAspectRatio,
+                                      Qt.TransformationMode.SmoothTransformation)
+            pixmap = QPixmap(image.size())
+            pixmap.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(image))
+            painter.drawRoundedRect(pixmap.rect(), radius * ratio, radius * ratio)
+            painter.end()
+            pixmap.setDevicePixelRatio(ratio)
+            self.cover.setPixmap(pixmap)
+        self.layout().activate()
+        self.adjustSize()
 
 
 class Toast(Card):

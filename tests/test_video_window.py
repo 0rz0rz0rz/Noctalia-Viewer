@@ -188,8 +188,8 @@ class VideoWindowTests(unittest.TestCase):
 
     def test_without_qt_multimedia(self):
         paths = self.mixed()
-        known, sys.modules["video"] = sys.modules.get("video"), None
-        self.addCleanup(lambda: sys.modules.update(video=known) if known else sys.modules.pop("video"))
+        known, sys.modules["player"] = sys.modules.get("player"), None
+        self.addCleanup(lambda: sys.modules.update(player=known) if known else sys.modules.pop("player"))
         self.win.open(paths[1])
         driver.wait(lambda: self.win.failed and len(self.win.paths) == 3)
         self.assertIn("qt6-multimedia", self.win.message.text.text())

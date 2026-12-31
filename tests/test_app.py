@@ -116,7 +116,7 @@ class AppTests(unittest.TestCase):
         driver.shown(self.win, paths[0])
         self.win.open(str(folder("nothing-in-here")))
         driver.wait(lambda: self.win.message.isVisible())
-        self.assertEqual(self.win.message.title.text(), "No pictures or videos in this folder")
+        self.assertEqual(self.win.message.title.text(), "No pictures, videos or songs in this folder")
         data = QMimeData()
         data.setUrls([QUrl.fromLocalFile(paths[1])])
         event = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, data, Qt.MouseButton.LeftButton, M.NoModifier)
@@ -381,7 +381,7 @@ class AppTests(unittest.TestCase):
         for _ in paths:
             self.press(K.Key_Delete)
         driver.wait(lambda: self.win.message.isVisible())
-        self.assertEqual(self.win.message.title.text(), "No pictures or videos in this folder")
+        self.assertEqual(self.win.message.title.text(), "No pictures, videos or songs in this folder")
         self.press(K.Key_Z, CTRL)
         driver.wait(lambda: self.win.canvas.picture)
 

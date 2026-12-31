@@ -62,17 +62,22 @@ def add(path):
                 os.unlink(os.path.join(folder, name))
 
 
+def jpeg(image, edge):
+    image = image.scaled(edge, edge, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    data = QByteArray()
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    return bytes(data.data()) if image.save(buffer, "JPEG", 85) else b""
+
+
 def add_preview(picture):
     """Store the small picture of a loader.Picture if it is one of the recent ones."""
     if picture.path not in paths():
         return
-    image = picture.levels[-1].scaled(EDGE, EDGE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    data = QByteArray()
-    buffer = QBuffer(data)
-    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    if image.save(buffer, "JPEG", 85):
+    data = jpeg(picture.levels[-1], EDGE)
+    if data:
         with contextlib.suppress(OSError):
-            write_private(_preview(picture.path), bytes(data.data()))
+            write_private(_preview(picture.path), data)
 
 
 def clear():
