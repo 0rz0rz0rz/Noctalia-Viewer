@@ -1,7 +1,8 @@
 # Noctalia Viewer
 
-A viewer for pictures and videos, and a simple player for songs, that looks like a part of the [Noctalia](https://noctalia.dev) shell. A double click shows the picture at
-once, the arrow keys move through the folder, and the controls hide when you don't need them.
+A viewer for pictures and videos, and a simple player for songs, that looks like a part of the
+[Noctalia](https://noctalia.dev) shell. A double click shows the picture at once, the arrow keys move through the folder,
+and the controls hide when you don't need them.
 
 A small **Noctalia plugin** shows your recent pictures in the bar. The viewer itself runs as an **AppImage** on any Linux
 desktop or from **source**.
@@ -30,7 +31,7 @@ desktop or from **source**.
 - **Fast**: the next picture is ready before you ask for it. See the [measurements](noctalia-viewer-app/README.md#speed).
 - **Zoom** with the wheel around the pointer, drag to move, fit or 100 %, fullscreen, slideshow, animated GIF and WebP.
 - **Videos** play between the pictures of the same folder, with sound, and keep the screen awake.
-- **Songs** play one after the other or shuffled, with cover, title and artist. Open one and the app stays with the songs of its
+- **Songs** play one after the other or shuffled, and repeat one or all, with cover, title and artist. Open one and the app stays with the songs of its
   folder. MP3, FLAC, OGG, Opus, M4A, AAC, WAV, WMA and AIFF.
 - **Media controls**: videos and songs show up in Noctalia's bar, and the media keys work.
 - **Rotate and crop** pictures. Nothing is written until you save.
@@ -149,6 +150,7 @@ xdg-mime default noctalia-viewer.desktop image/jpeg
 | `Space`, `M` | In a video or song: play or pause, sound on or off |
 | `Shift+Left`, `Shift+Right` | In a video or song: 5 seconds back, forward |
 | `S` | Shuffle the songs of the folder, or stop shuffling |
+| `R` | With a song: repeat all, repeat one, don't repeat |
 | `R`, `Shift+R` | Rotate right, left |
 | `C` | Crop; `Enter` accepts, `Escape` cancels |
 | `Ctrl+S`, `Ctrl+Shift+S` | Save, save as copy |

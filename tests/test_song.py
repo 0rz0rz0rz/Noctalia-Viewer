@@ -215,6 +215,70 @@ class SongWindowTests(SongCase):
         self.press(K.Key_S)
         self.assertEqual(self.win.sequence(), self.win.paths)
 
+    def end(self):
+        driver.wait(lambda: self.win.film and self.win.film.playing and self.win.film.length > 0)
+        self.win.film.seek(self.win.film.length - 150)
+
+    def test_repeat_one(self):
+        paths = self.songs(2)
+        self.open(paths[0])
+        self.press(K.Key_R)
+        self.assertEqual(self.win.settings.values["repeat"], "all")
+        self.press(K.Key_R)
+        self.assertEqual((self.win.settings.values["repeat"], self.win.buttons["repeat"].isChecked()), ("one", True))
+        film, ends = self.win.film, []
+        film.ended.connect(lambda: ends.append(1))
+        for count in (1, 2):
+            self.end()
+            driver.wait(lambda count=count: len(ends) == count and film.playing and film.position < 600)
+        self.assertEqual((self.win.path, self.win.film), (paths[0], film))
+        self.press(K.Key_Right)  # still goes on when asked to
+        driver.shown(self.win, paths[1])
+        self.press(K.Key_R)
+        self.assertEqual((self.win.settings.values["repeat"], self.win.buttons["repeat"].isChecked()), ("off", False))
+
+    def test_repeat_all(self):
+        paths = self.songs(2)
+        self.win.settings.values["repeat"] = "all"
+        self.open(paths[1])
+        driver.wait(lambda: len(self.win.paths) == 2)
+        self.end()
+        driver.shown(self.win, paths[0])
+        driver.wait(lambda: self.win.film.playing)
+        os.unlink(paths[1])
+        driver.wait(lambda: self.win.paths == paths[:1])
+        film, ends = self.win.film, []
+        film.ended.connect(lambda: ends.append(1))
+        self.end()
+        driver.wait(lambda: ends and film.playing)  # the only one
+
+    def test_repeat_all_shuffles_again(self):
+        paths = self.songs(6)
+        self.win.settings.values.update(repeat="all", shuffle=True)
+        self.open(paths[0])
+        driver.wait(lambda: len(self.win.paths) == 6)
+        for _ in range(5):
+            last = self.win.sequence()[-1]
+            self.win._select(last)
+            self.win._advance()
+            self.assertNotEqual(self.win.path, last)
+            self.assertEqual((self.win.sequence()[0], sorted(self.win.sequence())), (self.win.path, paths))
+
+    def test_repeat_ends_when_every_song_is_broken(self):
+        paths = self.songs(3)
+        self.win.settings.values["repeat"] = "all"
+        self.open(paths[0])
+        driver.wait(lambda: len(self.win.paths) == 3)
+        for path in paths:
+            Path(path).write_bytes(b"broken")
+        self.win.previews.clear()
+        seen, advance = [], self.win._advance
+        self.win._advance = lambda: (seen.append(self.win.path), advance())
+        self.end()
+        driver.wait(lambda: self.win.skipped == 3)
+        driver.pause(1.2)
+        self.assertEqual((len(seen), self.win.skipped), (3, 3))
+
     def test_what_is_for_pictures_does_nothing(self):
         path = self.songs(2)[0]
         before = Path(path).read_bytes()
@@ -294,6 +358,10 @@ class MediaControlTests(SongCase):
         self.call(mpris.PROPERTIES, "Set", "ssv", (mpris.PLAYER, "Shuffle", ("b", True)))
         self.assertEqual((self.win.settings.values["volume"], self.win.settings.values["shuffle"]), (25, True))
         self.call(mpris.PROPERTIES, "Set", "ssv", (mpris.PLAYER, "Shuffle", ("b", False)))
+        self.assertEqual(state["LoopStatus"], "None")
+        for loop, mode in (("Track", "one"), ("Playlist", "all"), ("Nonsense", "all"), ("None", "off")):
+            self.call(mpris.PROPERTIES, "Set", "ssv", (mpris.PLAYER, "LoopStatus", ("s", loop)))
+            self.assertEqual(self.win.settings.values["repeat"], mode)
         self.do("PlayPause")
         self.assertTrue(self.win.film.playing)
         self.do("Next")

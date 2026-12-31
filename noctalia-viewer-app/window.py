@@ -38,7 +38,7 @@ SHORTCUTS = {
     "save": "Ctrl+S", "save_copy": "Ctrl+Shift+S", "details": "I", "strip": "T", "slideshow": "F5", "fullscreen": "F",
     "copy": "Ctrl+C", "open": "Ctrl+O", "open_folder": "Ctrl+Shift+O", "wallpaper": "W", "annotate": "A", "show_file": "O", "quit": "Ctrl+Q",
     "play": "Space", "mute": "M", "back": "Shift+Left", "forward": "Shift+Right",
-    "shuffle": "S",
+    "shuffle": "S", "repeat": "R",
 }
 K, M = Qt.Key, Qt.KeyboardModifier
 KEYS = {
@@ -64,10 +64,14 @@ def hint(name):
     return f"{t('action.' + name)}  ({SHORTCUTS[name]})" if name in SHORTCUTS else t("action." + name)
 
 
+REPEATS = {"off": "None", "all": "Playlist", "one": "Track"}  # and what MPRIS calls them
+
+
 class Settings:
     """state.json: a few switches."""
 
-    DEFAULTS = {"strip": False, "details": False, "seconds": 5, "remember": True, "volume": 80, "muted": False, "shuffle": False}
+    DEFAULTS = {"strip": False, "details": False, "seconds": 5, "remember": True, "volume": 80, "muted": False, "shuffle": False,
+                "repeat": "off"}
 
     def __init__(self):
         self.path = os.path.join(app_data_dir(), "state.json")
@@ -78,6 +82,8 @@ class Settings:
             for name, value in self.DEFAULTS.items():
                 if isinstance(stored, dict) and type(stored.get(name)) is type(value):
                     self.values[name] = stored[name]
+        if self.values["repeat"] not in REPEATS:
+            self.values["repeat"] = "off"
 
     def set(self, name, value):
         if self.values[name] != value:
@@ -107,6 +113,7 @@ class ViewerWindow(QWidget):
         self.film, self.sliding, self.saving, self.after_save, self.after_load = None, False, False, None, None
         self.awake, self.controls_on_desktop, self.shown_position = None, None, None  # while something plays
         self.order, self.advancing, self.art = [], False, None  # of songs: shuffled, moving on by itself, the cover's file
+        self.skipped = 0  # broken songs in a row
         self.info, self.shown_rows, self.chosen_ratio = {}, None, None
         self.noctalia = shutil.which("noctalia")
         self.icon_family = style.load_icon_font()
@@ -197,7 +204,8 @@ class ViewerWindow(QWidget):
         self.bar.add(*play)
         self.player_tools += play
         self.bar.line()
-        self.bar.add(self._icon("arrows-shuffle", "shuffle", True), self._icon("slideshow", "slideshow", True), self._icon("layout-bottombar", "strip", True))
+        self.bar.add(self._icon("arrows-shuffle", "shuffle", True), self._icon("repeat", "repeat", True),
+                     self._icon("slideshow", "slideshow", True), self._icon("layout-bottombar", "strip", True))
         self.bar.line()
         self.bar.add(self._icon("trash", "trash"))
 
@@ -359,6 +367,12 @@ class ViewerWindow(QWidget):
         self.buttons["shuffle"].setVisible(is_song)
         self.buttons["shuffle"].setEnabled(len(self.paths) > 1)
         self.buttons["shuffle"].setChecked(self.settings.values["shuffle"])
+        repeat = self.settings.values["repeat"]
+        self.buttons["repeat"].setVisible(is_song)
+        self.buttons["repeat"].setChecked(repeat != "off")
+        self.buttons["repeat"].set_icon("repeat-once" if repeat == "one" else "repeat")
+        self.buttons["repeat"].setToolTip(f"{t('repeat.' + repeat)}  ({SHORTCUTS['repeat']})")
+        self.buttons["repeat"].setAccessibleName(t("repeat." + repeat))
         if picture and picture.song is not None and not self.failed:
             self.song_view.show_song(picture.levels[0] if picture.levels else None, *self._song_texts(picture))
         else:
@@ -630,7 +644,8 @@ class ViewerWindow(QWidget):
             self.controls_on_desktop.show(
                 player.playing or player.length <= 0, self._song_texts(picture)[0], song.get("artist", ""), song.get("album", ""),
                 player.length, self.art and QUrl.fromLocalFile(self.art).toString(QUrl.ComponentFormattingOption.FullyEncoded),
-                self.settings.values["volume"], self.settings.values["shuffle"], len(self.paths) > 1,
+                self.settings.values["volume"], self.settings.values["shuffle"],
+                REPEATS[self.settings.values["repeat"] if self.is_song() else "off"], len(self.paths) > 1,
                 hashlib.sha256(os.fsencode(picture.path)).hexdigest()[:16])
 
     def _write_art(self, picture):
@@ -663,6 +678,8 @@ class ViewerWindow(QWidget):
             self.act(what.lower())
         elif what == "Shuffle" and self.is_song() and value != self.settings.values["shuffle"]:
             self.act("shuffle")
+        elif what == "LoopStatus" and self.is_song() and value in REPEATS.values():
+            self._set_repeat(next(name for name, other in REPEATS.items() if other == value))
         elif what == "Volume" and value == value:  # not NaN
             self._set_volume(round(100 * min(max(value, 0), 1)))
             self.volume_slider.setValue(self.settings.values["volume"])
@@ -685,11 +702,45 @@ class ViewerWindow(QWidget):
             self.controls_on_desktop.jumped()
 
     def _next_song(self):
-        """A song has ended. After the last one it is quiet."""
+        """A song has ended."""
+        self.skipped = 0
+        if self.settings.values["repeat"] == "one" or self.settings.values["repeat"] == "all" and len(self.paths) == 1:
+            QTimer.singleShot(0, lambda film=self.film: self.film is film and film and not film.playing and self.do_play())
+        else:
+            self._advance()
+
+    def _skip_song(self):
+        """A song is broken. When all of them are, repeating would never end."""
+        self.skipped += 1
+        if self.skipped < len(self.paths):
+            self._advance()
+
+    def _advance(self):
+        """On to the next song. After the last one it is quiet, or it starts over, shuffled again."""
         paths = self.sequence()
         if self.path in paths[:-1]:
-            self._select(paths[paths.index(self.path) + 1])
-            self.advancing = True
+            following = paths[paths.index(self.path) + 1]
+        elif self.path in paths and self.settings.values["repeat"] == "all" and len(paths) > 1:
+            if self.settings.values["shuffle"]:
+                others = [path for path in paths if path != self.path]
+                following = random.choice(others)  # not the same one twice in a row
+                rest = [path for path in paths if path != following]
+                random.shuffle(rest)
+                self.order = [following, *rest]
+            else:
+                following = paths[0]
+        else:
+            return
+        self._select(following)
+        self.advancing = True
+
+    def do_repeat(self):
+        modes = list(REPEATS)
+        self._set_repeat(modes[(modes.index(self.settings.values["repeat"]) + 1) % len(modes)])
+
+    def _set_repeat(self, mode):
+        self.settings.set("repeat", mode)
+        self._refresh()
 
     def do_shuffle(self):
         self.settings.set("shuffle", not self.settings.values["shuffle"])
@@ -787,7 +838,7 @@ class ViewerWindow(QWidget):
         if self.sliding:
             self.slide_timer.start(1000)
         elif self.advancing:  # a broken song doesn't end the music
-            QTimer.singleShot(1000, lambda path=self.path: self.path == path and self.failed and self._next_song())
+            QTimer.singleShot(1000, lambda path=self.path: self.path == path and self.failed and self._skip_song())
         self.controls_shown = True
         self._refresh()
 
@@ -856,7 +907,7 @@ class ViewerWindow(QWidget):
             return
         if self.is_song() and name in ("zoom_in", "zoom_out", "fit", "actual", "toggle_zoom", "slideshow", "strip"):
             return
-        if name == "shuffle" and not self.is_song():
+        if name in ("shuffle", "repeat") and not self.is_song():
             return
         if name in ("play", "mute", "back", "forward") and not self.playing():
             return
@@ -1349,6 +1400,12 @@ class ViewerWindow(QWidget):
         if self.playing():
             for name in ("play", "back", "forward", "mute", *(["shuffle"] if self.is_song() else [])):
                 add(name)
+            if self.is_song():
+                modes = menu.addMenu(t("action.repeat"))
+                for mode in REPEATS:
+                    entry = modes.addAction(t("repeat." + mode), lambda mode=mode: self._set_repeat(mode))
+                    entry.setCheckable(True)
+                    entry.setChecked(mode == self.settings.values["repeat"])
             menu.addSeparator()
         add("open")
         add("open_folder")
@@ -1413,6 +1470,8 @@ class ViewerWindow(QWidget):
             action = "zoom_out"
         if key == K.Key_Space and action == "next" and (self.is_video() or self.is_song()):
             action = "play"
+        elif action == "rotate_right" and self.is_song():
+            action = "repeat"
         if action and (not event.isAutoRepeat() or action in REPEATING):
             self.act(action)
 

@@ -15,7 +15,7 @@ NAME, PATH = "org.mpris.MediaPlayer2.noctalia-viewer", "/org/mpris/MediaPlayer2"
 ROOT, PLAYER, PROPERTIES = "org.mpris.MediaPlayer2", "org.mpris.MediaPlayer2.Player", "org.freedesktop.DBus.Properties"
 TRACK = "/noctalia_viewer/track"
 METHODS = {"Play": "", "Pause": "", "PlayPause": "", "Stop": "", "Next": "", "Previous": "", "Seek": "x", "SetPosition": "ox", "OpenUri": "s"}
-WRITABLE = {"Volume": "d", "Shuffle": "b", "Rate": "d"}
+WRITABLE = {"Volume": "d", "Shuffle": "b", "LoopStatus": "s", "Rate": "d"}
 ABOUT = {"CanQuit": ("b", True), "CanRaise": ("b", True), "HasTrackList": ("b", False), "Identity": ("s", "Noctalia Viewer"),
          "DesktopEntry": ("s", "noctalia-viewer"), "SupportedUriSchemes": ("as", []), "SupportedMimeTypes": ("as", [])}
 FIXED = {"Rate": ("d", 1.0), "MinimumRate": ("d", 1.0), "MaximumRate": ("d", 1.0), "CanPlay": ("b", True), "CanPause": ("b", True),
@@ -28,7 +28,7 @@ def _describe():
                        for name, kind in values.items())
     root = {name: kind for name, (kind, _) in ABOUT.items()}
     player = {name: kind for name, (kind, _) in FIXED.items()} | {
-        "PlaybackStatus": "s", "Metadata": "a{sv}", "Volume": "d", "Position": "x", "Shuffle": "b", "CanGoNext": "b", "CanGoPrevious": "b"}
+        "PlaybackStatus": "s", "Metadata": "a{sv}", "Volume": "d", "Position": "x", "Shuffle": "b", "LoopStatus": "s", "CanGoNext": "b", "CanGoPrevious": "b"}
     methods = "".join(f'<method name="{name}">' + "".join(f'<arg direction="in" type="{kind}"/>' for kind in kinds) + "</method>"
                       for name, kinds in METHODS.items())
     return (f'<node><interface name="{ROOT}"><method name="Raise"/><method name="Quit"/>{properties(root)}</interface>'
@@ -70,8 +70,9 @@ class Controls(QObject):
         self.bus.close()
         self.bus, self.shown = False, False
 
-    def show(self, playing, title, artist, album, length, art, volume, shuffle, several, track):
-        """Tell the desktop what is on. `length` in ms, `volume` in percent, `art` a file:// address or nothing."""
+    def show(self, playing, title, artist, album, length, art, volume, shuffle, loop, several, track):
+        """Tell the desktop what is on. `length` in ms, `volume` in percent, `art` a file:// address or nothing,
+        `loop` None, Track or Playlist, as text."""
         self._connect()
         if not self.bus:
             return
@@ -85,7 +86,7 @@ class Controls(QObject):
         if art:
             about["mpris:artUrl"] = ("s", art)
         new = {"PlaybackStatus": ("s", "Playing" if playing else "Paused"), "Metadata": ("a{sv}", about), "Volume": ("d", volume / 100),
-               "Shuffle": ("b", shuffle), "CanGoNext": ("b", several), "CanGoPrevious": ("b", several)}
+               "Shuffle": ("b", shuffle), "LoopStatus": ("s", loop), "CanGoNext": ("b", several), "CanGoPrevious": ("b", several)}
         changed = {name: value for name, value in new.items() if self.state.get(name) != value}
         self.state = new
         if not self.shown:

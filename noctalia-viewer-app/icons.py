@@ -28,6 +28,8 @@ ICONS = {
     "player-pause": "\ued45",
     "player-play": "\ued46",
     "plus": "\ueb0b",
+    "repeat": "\ueb72",
+    "repeat-once": "\ueb71",
     "rotate-2": "\uebb4",
     "rotate-clockwise-2": "\uebb5",
     "slideshow": "\uebc9",

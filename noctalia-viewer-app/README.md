@@ -59,7 +59,7 @@ Noctalia Calc.
   `QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi` (Intel, AMD) or `cuda` (NVIDIA).
 - A video or song can't make the app go online: FFmpeg may only read files.
 - Songs and pictures of a folder don't mix: the arrow keys stay with the kind that you opened. A folder shows its songs only
-  if it has no pictures or videos. The music ends with the last song, and when the window closes.
+  if it has no pictures or videos. The music ends with the last song, unless it repeats, and when the window closes.
 - A song without a cover of its own shows `cover`, `folder`, `front` or `album` (JPEG, PNG or WebP) from its folder.
 - The media controls (MPRIS) are there while a video or song is open. They get the cover as a file in `$XDG_RUNTIME_DIR`,
   readable only for you, which is deleted afterwards.
@@ -68,7 +68,7 @@ Noctalia Calc.
 
 | Path | Content |
 | --- | --- |
-| `~/.local/share/noctalia-viewer/state.json` | Which cards are open, the slideshow speed, the volume, shuffle |
+| `~/.local/share/noctalia-viewer/state.json` | Which cards are open, the slideshow speed, the volume, shuffle, repeat |
 | `~/.local/share/noctalia-viewer/recent.json`, `recent/` | The last 24 opened pictures and videos, never songs, with small previews, for the plugin |
 
 Only you can read them. Switch off **⋯ → Remember recent files** and the list and its previews are deleted.

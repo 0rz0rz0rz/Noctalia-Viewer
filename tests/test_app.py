@@ -468,7 +468,7 @@ class AppTests(unittest.TestCase):
         self.press(K.Key_T)
         self.assertEqual(stat.S_IMODE(os.stat(self.state).st_mode), 0o600)
         self.assertTrue(json.loads(self.state.read_text())["strip"])
-        for damage in ("", "[]", '{"strip": "yes", "seconds": null}'):
+        for damage in ("", "[]", '{"strip": "yes", "seconds": null, "repeat": "often"}'):
             self.state.write_text(damage)
             driver.close(main.create_window(self.app))
 
