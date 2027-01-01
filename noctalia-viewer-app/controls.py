@@ -1,10 +1,13 @@
 """The small building blocks of the window: buttons, sliders, cards, a message, a question."""
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QBrush, QPainter, QPixmap
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider,
+                               QVBoxLayout, QWidget)
 
 from icons import ICONS
+
+FADE_IN, FADE_OUT = 250, 500  # ms
 
 
 class Button(QPushButton):
@@ -125,6 +128,56 @@ class Card(QFrame):
         widget.setFixedSize(1, 18)
         self.box.addWidget(widget)
         return widget
+
+
+class FadingCard(Card):
+    """A card that can fade in and out."""
+
+    def __init__(self, parent, **how):
+        super().__init__(parent, **how)
+        self.shown = None  # or on its way there
+        self.opacity = QGraphicsOpacityEffect(self, enabled=False)  # costs time, so it is only on while fading
+        self.setGraphicsEffect(self.opacity)
+        self.fading = QVariantAnimation(self, startValue=0.0, endValue=1.0)
+        self.fading.setEasingCurve(QEasingCurve.Type.InOutQuad)
+        self.fading.valueChanged.connect(self.opacity.setOpacity)
+        self.fading.finished.connect(self._faded)
+
+    def appear(self, possible, shown, fade=False):
+        """Without `possible` it goes at once: something else may need its place."""
+        shown = bool(possible and shown)
+        if possible and shown == self.shown:
+            return  # an unfinished fade goes on
+        self.shown = shown
+        if not (possible and fade):
+            self.fading.stop()
+            self._faded()
+            return
+        done = self.fading.currentTime() / self.fading.duration()
+        self.fading.setDirection(QAbstractAnimation.Direction.Forward if shown else QAbstractAnimation.Direction.Backward)
+        self.fading.setDuration(FADE_IN if shown else FADE_OUT)
+        if self.fading.state() == QAbstractAnimation.State.Running:  # turn around where it is
+            self.fading.setCurrentTime(round(done * self.fading.duration()))
+        else:
+            self.opacity.setOpacity(0.0 if shown else 1.0)
+            self.opacity.setEnabled(True)
+            self.fading.start()
+        if shown:
+            self.show()
+        else:
+            self._release_focus()
+
+    def _faded(self):
+        self.opacity.setEnabled(False)
+        if not self.shown:
+            self._release_focus()
+        self.setVisible(self.shown)
+
+    def _release_focus(self):
+        """Keys must not press a button that is going, and Qt would hand the keyboard to the next one."""
+        focused = QApplication.focusWidget()
+        if focused and self.isAncestorOf(focused):
+            self.window().setFocus()
 
 
 class Message(QWidget):

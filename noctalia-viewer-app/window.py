@@ -19,7 +19,7 @@ import style
 import trash
 from animation import Animation
 from canvas import Canvas
-from controls import Button, Card, ElidedLabel, Message, Question, Slider, SongView, Toast, label
+from controls import Button, Card, ElidedLabel, FadingCard, Message, Question, Slider, SongView, Toast, label
 from filmstrip import HEIGHT as STRIP_HEIGHT
 from filmstrip import Filmstrip
 from paths import app_data_dir, watch_with_parents
@@ -173,17 +173,17 @@ class ViewerWindow(QWidget):
         self.message.row.addWidget(Button(t("empty.file"), "primary", clicked=lambda: self.act("open")))
         self.message.row.addWidget(Button(t("empty.folder"), "outline", clicked=lambda: self.act("open_folder")))
 
-        self.name_card = Card(self, gap=10)
+        self.name_card = FadingCard(self, gap=10)
         self.name_card.box.setContentsMargins(14, 6, 14, 6)
         self.name_label, self.place_label = ElidedLabel("title"), label(look="muted")
         self.name_card.add(self.name_label, self.place_label).setFixedHeight(46)
 
-        self.top_card = Card(self)
+        self.top_card = FadingCard(self)
         self.top_card.add(self._icon("info-circle", "details", True), self._icon("arrows-maximize", "fullscreen"))
         self.more = Button("dots", "icon", t("action.more"), lambda: self.show_menu(None))
         self.top_card.add(self.more)
 
-        self.bar = Card(self)
+        self.bar = FadingCard(self)
         self.bar.add(self._icon("chevron-left", "previous"), self._icon("chevron-right", "next"))
         self.picture_tools, self.player_tools = [self.bar.line()], [self.bar.line()]
         self.zoom_button = Button("100 %", "text", hint("toggle_zoom") + "  (Z)", lambda: self.act("toggle_zoom"))
@@ -228,7 +228,7 @@ class ViewerWindow(QWidget):
                           Button(t("action.save_copy"), "outline", hint("save_copy"), lambda: self.act("save_copy")),
                           Button(t("action.save"), "primary", hint("save"), lambda: self.act("save")))
 
-        self.strip_card = Card(self, margin=1)
+        self.strip_card = FadingCard(self, margin=1)
         self.strip = Filmstrip()
         self.strip.picked.connect(self.go)
         self.strip.active.connect(self.wake)
@@ -274,14 +274,14 @@ class ViewerWindow(QWidget):
         self._arrange()
 
     # -- layout and hiding ---------------------------------------------------------------------------------------------
-    def _arrange(self):
+    def _arrange(self, fade=False):
         width, height = self.width(), self.height()
         strip = self.settings.values["strip"] and len(self.paths) > 1 and self.canvas.crop is None and not self.is_song()
         taken = STRIP_HEIGHT + 2 + 2 * MARGIN if strip else 0
         # beside the picture in a window, over it in fullscreen
         self.canvas.setGeometry(0, 0, width, height - (taken if not self.isFullScreen() else 0))
         self.strip_card.setGeometry(MARGIN, height - taken + MARGIN, width - 2 * MARGIN, STRIP_HEIGHT + 2)
-        self.strip_card.setVisible(bool(strip and (self.controls_shown or not self.isFullScreen())))
+        self.strip_card.appear(strip, self.controls_shown or not self.isFullScreen(), fade)
         self.message.setFixedWidth(min(460, width - 2 * MARGIN))
         for card in (self.message, self.name_card, self.top_card, self.bar, self.crop_bar, self.save_bar, self.loading_card, self.toast):
             if card is self.bar and (self.is_video() or self.is_song()):
@@ -331,7 +331,7 @@ class ViewerWindow(QWidget):
         self.unsetCursor()
         if not self.controls_shown:
             self.controls_shown = True
-            self._refresh()
+            self._refresh(fade=True)
             self.canvas._cursor(None)
         self.hide_timer.start()
 
@@ -342,7 +342,7 @@ class ViewerWindow(QWidget):
             self.hide_timer.start()
         elif self.canvas.picture and self.canvas.crop is None and (not self.is_song() or self.isFullScreen()):
             self.controls_shown = False
-            self._refresh()
+            self._refresh(fade=True)
             if self.isFullScreen():
                 self.canvas.setCursor(Qt.CursorShape.BlankCursor)
 
@@ -351,8 +351,8 @@ class ViewerWindow(QWidget):
             self.wake()
         return False
 
-    def _refresh(self):
-        """Bring every control in line with the state."""
+    def _refresh(self, fade=False):
+        """Bring every control in line with the state. `fade`: the controls come or go because of the pointer."""
         focused = QApplication.focusWidget()
         has_file, picture = bool(self.path), self.canvas.picture
         cropping, editable = self.canvas.crop is not None, bool(picture) and not self.saving and not self.failed
@@ -382,9 +382,9 @@ class ViewerWindow(QWidget):
         self.place_label.setText(t("position", index=number(self.index + 1), count=number(len(self.paths))) if several else "")
         self.place_label.setVisible(several)
         self.setWindowTitle(t("title", name=self.name_label.full) if has_file else t("app.name"))
-        self.name_card.setVisible(self.controls_shown and has_file)
-        self.top_card.setVisible(self.controls_shown and not cropping)
-        self.bar.setVisible(self.controls_shown and has_file and not cropping)
+        self.name_card.appear(has_file, self.controls_shown, fade)
+        self.top_card.appear(not cropping, self.controls_shown, fade)
+        self.bar.appear(has_file and not cropping, self.controls_shown, fade)
         self.crop_bar.setVisible(cropping)
         self.save_bar.setVisible(bool(self.canvas.edit) and not cropping and not self.saving)
         for action in ("previous", "next"):
@@ -414,7 +414,7 @@ class ViewerWindow(QWidget):
             self.message.show_message("photo", t("folder.none"), t("folder.none.text"), buttons=True)
         else:
             self.message.show_message("photo", t("empty.title"), t("empty.text"), buttons=True)
-        self._arrange()
+        self._arrange(fade)
         self._release_focus(focused)
 
     def _release_focus(self, focused):

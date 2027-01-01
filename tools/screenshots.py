@@ -81,7 +81,7 @@ def take(home, target):
 
     def shot(name):
         QApplication.focusWidget() and window.setFocus()
-        driver.pause(0.1)
+        driver.pause(0.7)  # the controls may be fading in
         if not window.grab().save(str(target / f"{name}.png")):
             raise SystemExit(f"cannot write {target / name}.png")
     window.open(str(album / "Summer 1.jpg"))

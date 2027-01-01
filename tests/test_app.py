@@ -447,9 +447,41 @@ class AppTests(unittest.TestCase):
         self.open(self.album(1)[0])
         self.win.hide_timer.stop()
         self.win._hide_controls()
-        self.assertFalse(self.win.bar.isVisible() or self.win.name_card.isVisible())
+        driver.wait(lambda: not self.win.bar.isVisible() and not self.win.name_card.isVisible())
         QTest.mouseMove(self.win.canvas, QPoint(300, 300))
         self.assertTrue(self.win.bar.isVisible() and self.win.name_card.isVisible())
+
+    def test_controls_fade(self):
+        self.open(self.album(1)[0])
+        self.win.hide_timer.stop()
+        bar, spot = self.win.bar, self.win.bar.geometry().topLeft() + QPoint(20, 4)
+
+        def color():
+            return self.win.grab().toImage().pixelColor(spot).name()
+        solid = color()
+        self.win._hide_controls()
+        driver.wait(lambda: 0.2 < bar.opacity.opacity() < 0.8)
+        half = color()
+        before = bar.opacity.opacity()
+        self.win.wake()  # turns around without a jump
+        self.assertAlmostEqual(bar.opacity.opacity(), before, delta=0.1)
+        driver.wait(lambda: not bar.opacity.isEnabled())
+        self.assertEqual(color(), solid)
+        self.win.hide_timer.stop()
+        self.win._hide_controls()
+        bar_button = self.win.buttons["trash"]
+        bar_button.setFocus()  # Tab, while it fades
+        driver.wait(lambda: not bar.isVisible())
+        self.assertIs(QApplication.focusWidget(), self.win)
+        self.assertEqual(len({solid, half, color()}), 3)
+
+    def test_cropping_does_not_wait_for_the_fade(self):
+        self.open(self.album(1)[0])
+        self.win._hide_controls()
+        self.assertTrue(self.win.bar.isVisible())
+        self.win.act("crop")
+        self.assertFalse(self.win.bar.isVisible())
+        self.assertTrue(self.win.crop_bar.isVisible())
 
     def test_the_theme_changes_while_open(self):
         config = sandbox.HOME / "config" / "noctalia-viewer"
